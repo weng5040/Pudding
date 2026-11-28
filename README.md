@@ -12,24 +12,21 @@ Pudding 是 [KeyCat](https://github.com/ElloboDK/KeyCat) 最后一份公开源�
 
 | 文件 | 说明 |
 | --- | --- |
-| `Pudding-Windows-Setup.exe` | 安装版，装进 Program Files，带开始菜单和桌面快捷方式 |
-| `Pudding.exe` | 绿色单文件版，前端资源已打进 exe，放到任意目录双击就能跑 |
+| `Pudding.exe` | 单文件绿色版，前端资源已打进 exe，放到任意目录双击就能跑 |
 
-两个都没有代码签名，SmartScreen 拦下来时点「更多信息 → 仍要运行」。需要系统有 WebView2 Runtime（Windows 10 1803 及以上、Windows 11 自带）。
+没有代码签名，SmartScreen 拦下来时点「更多信息 → 仍要运行」。需要系统有 WebView2 Runtime（Windows 10 1803 及以上、Windows 11 自带）。
+
+配置存放在 `%APPDATA%\com.weng5040.pudding\`。换新版本时直接用新的 `Pudding.exe` 覆盖旧的即可，配置不受影响；程序自己也会检查更新，菜单里出现「重启并更新到 vX.Y.Z」时点一下，它会下载新版、退出、替换自身并重新启动。
 
 ## 从源码构建（Windows）
 
 ```bat
 cd win
 npm ci
-npm run dist        :: 安装包 + 绿色单文件
-npm run portable    :: 只出单文件 Pudding.exe，不打包安装包
+npm run portable    :: 只出单文件 Pudding.exe
 ```
 
-产物：
-
-- 安装包：`win/target/release/bundle/nsis/Pudding_<版本>_x64-setup.exe`
-- 绿色版：`win/target/release/Pudding.exe`
+产物：`win/target/release/Pudding.exe`。推 `v*` tag 时 CI 会构建、签名并发布 Release，同时生成 `latest.json` 供自动更新使用。
 
 需要 Node.js 22+ 和 Rust stable，在 Windows 上执行。`mac/`、`linux/` 的构建脚本仍然保留，只是不再进入 CI。
 
