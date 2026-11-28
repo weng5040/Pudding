@@ -297,12 +297,16 @@ $('name').addEventListener('input', () => {
   save();
 });
 
-// Picking a colour: from the photo if one is open, else from anywhere on screen where the web view
-// offers an eyedropper (WebView2), else just mark the row so the next photo click fills it.
+// Picking a colour: from the photo if one is open, else from the screen eyedropper when
+// the web view offers it, else open the in-page colour chooser.
 async function pickFor(key) {
+  if (!M.current) return;
   target = key;
   show();
-  if ($('photo').style.display === 'block' || !window.EyeDropper) return;
+  if ($('photo').style.display === 'block') return;
+  // WebView2 does not always expose the screen eyedropper. Fall back to the in-page
+  // colour chooser instead of leaving the button looking dead.
+  if (!window.EyeDropper) { choose(key); return; }
   try {
     const { sRGBHex } = await new EyeDropper().open();
     set('colors', key, sRGBHex.toLowerCase());
@@ -339,6 +343,7 @@ const fromHex = hex => {
 };
 
 function choose(key) {
+  if (!M.current) return;
   open = open === key ? null : key;
   target = key;
   if (open) {
