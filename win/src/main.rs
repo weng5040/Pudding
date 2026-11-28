@@ -1385,16 +1385,16 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
                 PageLoadEvent::Finished => {
                     log("custom page loaded");
                     push_custom_state(window.app_handle(), tab);
+                    // Show only after the page has painted its first frame. Showing the hidden
+                    // WebView2 as soon as build() returns can leave it white until a resize.
+                    let _ = window.show();
+                    let _ = window.set_focus();
                 }
             }
         })
         .build();
     match built {
-        Ok(window) => {
-            let _ = window.show();
-            let _ = window.set_focus();
-            hide_on_close(window);
-        }
+        Ok(window) => hide_on_close(window),
         Err(error) => log(&format!("custom window failed: {error}")),
     }
 }
