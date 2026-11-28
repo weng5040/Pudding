@@ -1019,7 +1019,8 @@ fn on_custom_message(app: &AppHandle, body: &Value) {
         let mut list = list_of(app, "customCats");
         list.retain(|v| v.get("id").and_then(Value::as_str) != Some(id));
         host(app).store.set("customCats", Value::Array(list));
-        if host(app).settings().coat == format!("custom:{id}") {
+        let in_use = { host(app).settings().coat == format!("custom:{id}") };
+        if in_use {
             host(app).store.set("coat", json!("black"));
         }
         push_custom_state(app, None);
@@ -1030,7 +1031,8 @@ fn on_custom_message(app: &AppHandle, body: &Value) {
         let mut list = list_of(app, "customBoards");
         list.retain(|v| v.get("id").and_then(Value::as_str) != Some(id));
         host(app).store.set("customBoards", Value::Array(list));
-        if host(app).settings().keyboard_color == format!("custom:{id}") {
+        let in_use = { host(app).settings().keyboard_color == format!("custom:{id}") };
+        if in_use {
             host(app).store.set("keyboardColor", json!("cream"));
         }
         push_custom_state(app, None);
