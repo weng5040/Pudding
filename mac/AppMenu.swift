@@ -92,7 +92,7 @@ extension AppDelegate {
         }
         menu.addItem(updateItem())
         menu.addItem(.separator())
-        menu.addItem(item("退出 KeyCat") { _ in NSApp.terminate(nil) })
+        menu.addItem(item("退出 Pudding") { _ in NSApp.terminate(nil) })
     }
 
     /// The cat itself: coat and size first, then the details.

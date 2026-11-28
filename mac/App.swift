@@ -208,10 +208,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// ~/Library/Application Support/KeyCat/<name>, creating the folder if needed.
+    /// ~/Library/Application Support/Pudding/<name>, creating the folder if needed.
     func supportFile(_ name: String) -> URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("KeyCat")
+            .appendingPathComponent("Pudding")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent(name)
     }
@@ -311,12 +311,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Saves a picture the page made into ~/Pictures/KeyCat and shows it in Finder.
+    /// Saves a picture the page made into ~/Pictures/Pudding and shows it in Finder.
     func saveToPictures(name: String, base64: String) {
         let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         guard ["gif", "png"].contains((safe as NSString).pathExtension.lowercased()), !safe.hasPrefix("."),
               let data = Data(base64Encoded: base64) else { return }
-        let dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("KeyCat")
+        let dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("Pudding")
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let url = dir.appendingPathComponent(safe)
@@ -417,10 +417,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func explainPermission() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "KeyCat 需要「输入监控」权限才能跟着你敲键盘"
-        alert.informativeText = "请在「系统设置 › 隐私与安全性 › 输入监控」里打开 KeyCat。"
-            + "如果列表里已有 KeyCat 但打开后仍没反应，先用「−」删掉它，再重新打开 KeyCat 授权。"
-            + "KeyCat 只用按键位置驱动动画，不记录你输入的内容。"
+        alert.messageText = "Pudding 需要「输入监控」权限才能跟着你敲键盘"
+        alert.informativeText = "请在「系统设置 › 隐私与安全性 › 输入监控」里打开 Pudding。"
+            + "如果列表里已有 Pudding 但打开后仍没反应，先用「−」删掉它，再重新打开 Pudding 授权。"
+            + "Pudding 只用按键位置驱动动画，不记录你输入的内容。"
         alert.addButton(withTitle: "打开系统设置")
         alert.addButton(withTitle: "稍后")
         if alert.runModal() == .alertFirstButtonReturn { openPrivacy() }
@@ -430,7 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem?.button?.title = keyboardAllowed ? "🐈‍⬛" : "🐈‍⬛⚠️"
     }
 
-    /// Troubleshooting line in ~/Library/Application Support/KeyCat/status.txt:
+    /// Troubleshooting line in ~/Library/Application Support/Pudding/status.txt:
     /// keyboard permission and how many animation frames the page drew in the last second.
     func reportStatus() {
         main.js("cat.state.ticks = 0; 1")

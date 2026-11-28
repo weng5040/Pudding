@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycat-input"
+name = "pudding-input"
 version = "0.1.0"
 dependencies = [
  "x11rb",

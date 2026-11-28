@@ -3,7 +3,7 @@ name: CLA
 # Asks first-time contributors to sign CLA.md by replying to the pull request, and records the
 # signatures on the cla-signatures branch. pull_request_target, because a pull request from a
 # fork gets no token that can comment or set a status otherwise; it is safe here only because
-# nothing from the pull request is checked out or run. Only ElloboDK/KeyCat takes outside pull
+# nothing from the pull request is checked out or run. Only weng5040/Pudding takes outside pull
 # requests, so it runs nowhere else.
 on:
   issue_comment:
@@ -20,7 +20,7 @@ permissions:
 jobs:
   cla:
     if: >-
-      github.repository == 'ElloboDK/KeyCat' && (github.event_name == 'pull_request_target' ||
+      github.repository == 'weng5040/Pudding' && (github.event_name == 'pull_request_target' ||
       (github.event.issue.pull_request && (github.event.comment.body == 'recheck' ||
       github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA')))
     runs-on: ubuntu-latest
@@ -30,6 +30,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path-to-signatures: signatures/cla.json
-          path-to-document: https://github.com/ElloboDK/KeyCat/blob/main/CLA.md
+          path-to-document: https://github.com/weng5040/Pudding/blob/main/CLA.md
           branch: cla-signatures
           allowlist: ElloboDK,dependabot[bot],github-actions[bot]

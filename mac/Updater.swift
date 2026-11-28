@@ -4,7 +4,7 @@ import Security
 
 /// Keeps an installed copy current from the GitHub releases. latest-mac.json (written by mac/package.sh)
 /// names the newest build and its zip's SHA-256; the zip is downloaded and unpacked in the background, and
-/// the new app is swapped in when KeyCat quits or the user picks 重启并更新.
+/// the new app is swapped in when Pudding quits or the user picks 重启并更新.
 ///
 /// The unpacked app must satisfy this app's own designated requirement (the certificate in signing/), so
 /// only builds signed with that certificate are accepted. The same requirement is what keeps the Input
@@ -29,17 +29,17 @@ final class Updater {
         init(_ text: String) { errorDescription = text }
     }
 
-    /// `KEYCAT_UPDATE_URL=<manifest>` checks somewhere else and lifts the Applications-folder rule; for testing.
-    static let testManifest = ProcessInfo.processInfo.environment["KEYCAT_UPDATE_URL"].flatMap(URL.init(string:))
+    /// `PUDDING_UPDATE_URL=<manifest>` checks somewhere else and lifts the Applications-folder rule; for testing.
+    static let testManifest = ProcessInfo.processInfo.environment["PUDDING_UPDATE_URL"].flatMap(URL.init(string:))
     /// Info.plist `KCUpdateURL` points a build at another release channel; free builds leave it out.
     let manifestURL = testManifest
         ?? (Bundle.main.object(forInfoDictionaryKey: "KCUpdateURL") as? String).flatMap(URL.init(string:))
-        ?? URL(string: "https://github.com/ElloboDK/KeyCat/releases/latest/download/latest-mac.json")!
+        ?? URL(string: "https://github.com/weng5040/Pudding/releases/latest/download/latest-mac.json")!
     let bundle = Bundle.main.bundleURL
     let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
     weak var app: AppDelegate?
     private(set) var state = State.idle
-    /// The verified new KeyCat.app, next to the installed one's volume so the swap is a rename.
+    /// The verified new Pudding.app, next to the installed one's volume so the swap is a rename.
     private var staged: URL?
     private var timer: Timer?
 
@@ -108,7 +108,7 @@ final class Updater {
         let info = NSDictionary(contentsOf: fresh.appendingPathComponent("Contents/Info.plist"))
         guard info?["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
               info?["CFBundleVersion"] as? String == String(manifest.build)
-        else { throw Failure("unpacked app is not build \(manifest.build) of KeyCat") }
+        else { throw Failure("unpacked app is not build \(manifest.build) of Pudding") }
         try Self.verifySignature(fresh)
         if let old = staged { try? FileManager.default.removeItem(at: old.deletingLastPathComponent()) }
         staged = fresh
@@ -121,7 +121,7 @@ final class Updater {
         ditto.arguments = ["-x", "-k", zip.path, dir.path]
         try ditto.run()
         ditto.waitUntilExit()
-        let app = dir.appendingPathComponent("KeyCat.app")
+        let app = dir.appendingPathComponent("Pudding.app")
         guard ditto.terminationStatus == 0, FileManager.default.fileExists(atPath: app.path)
         else { throw Failure("could not unpack the zip") }
         return app
@@ -144,7 +144,7 @@ final class Updater {
         guard status == errSecSuccess else { throw Failure("new app's signature is not ours (\(status))") }
     }
 
-    /// Puts the staged app in place of the installed one. Called as KeyCat quits, so the next launch
+    /// Puts the staged app in place of the installed one. Called as Pudding quits, so the next launch
     /// (or the relaunch after 重启并更新) is the new version.
     func install() {
         guard let staged, FileManager.default.fileExists(atPath: staged.path) else { return }
@@ -161,7 +161,7 @@ final class Updater {
     private func set(_ new: State) {
         state = new
         if case .ready(let version) = new {
-            app?.statusItem?.button?.toolTip = "KeyCat：v\(version) 已下载，退出时自动更新，也可从菜单重启更新"
+            app?.statusItem?.button?.toolTip = "Pudding：v\(version) 已下载，退出时自动更新，也可从菜单重启更新"
         }
     }
 }
