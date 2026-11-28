@@ -32,4 +32,4 @@ jobs:
           path-to-signatures: signatures/cla.json
           path-to-document: https://github.com/weng5040/Pudding/blob/main/CLA.md
           branch: cla-signatures
-          allowlist: ElloboDK,dependabot[bot],github-actions[bot]
+          allowlist: weng5040,ElloboDK,dependabot[bot],github-actions[bot]
