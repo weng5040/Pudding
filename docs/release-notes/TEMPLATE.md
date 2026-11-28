@@ -1,8 +1,8 @@
 # Pudding vX.Y.Z
 
 > 发布日期：YYYY-MM-DD
-> 通道：Stable / Beta
-> 对应 tag：`vX.Y.Z`
+> 通道：Beta（Pre-release）/ Stable
+> 对应 tag：`vX.Y.Z-beta.N` / `vX.Y.Z`
 
 ## 新增
 

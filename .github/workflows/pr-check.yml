@@ -1,7 +1,7 @@
 name: PR Check
 
 # 所有 PR 都跑的基础检查，不设 paths 过滤。
-# 目的：作为 main 分支保护的 Required check，覆盖纯文档 PR；
+# 目的：作为 beta 与 main 分支保护的 Required check，覆盖纯文档 PR；
 # 代码 PR 仍由 build.yml 的 Windows 构建做额外检查。
 on:
   pull_request:

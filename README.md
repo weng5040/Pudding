@@ -26,7 +26,7 @@ npm ci
 npm run portable    :: 只出单文件 Pudding.exe
 ```
 
-产物：`win/target/release/Pudding.exe`。推 `v*` tag 时 CI 会构建、签名并发布 Release，同时生成 `latest.json` 供自动更新使用。
+产物：`win/target/release/Pudding.exe`。推 `vX.Y.Z-beta.N` tag（来自 `beta` 分支）时 CI 构建并发布 Pre-release；推 `vX.Y.Z` tag（来自 `main` 分支）时构建、签名并发布正式 Release，同时生成 `latest.json` 供自动更新使用。
 
 需要 Node.js 22+ 和 Rust stable，在 Windows 上执行。`mac/`、`linux/` 的构建脚本仍然保留，只是不再进入 CI。
 

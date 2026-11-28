@@ -2,7 +2,7 @@
 
 > 仓库：<https://github.com/weng5040/Pudding>
 > 适用对象：维护者、贡献者、发布负责人
-> 文档版本：1.3（2026-11-28，复查修订：只发布 Windows 单文件版、mac/linux 只保留适配接口、新增 `pr-check.yml` 方案、按实际仓库核对版本源）
+> 文档版本：1.4（2026-11-28，发布策略修订：改为「beta 集成分支 + main 稳定分支」，beta 迭代测试后经发布 PR 合入 main）
 > 配套文件：[CONTRIBUTING.md](../CONTRIBUTING.md)、[CLA.md](../CLA.md)、[CHANGELOG.md](../CHANGELOG.md)、[SECURITY.md](../SECURITY.md)、[发布检查清单](RELEASE_CHECKLIST.md)
 
 ---
@@ -45,20 +45,22 @@ Pudding 是一个 Windows 桌面宠物：一只猫趴在键盘前，跟随打字
 
 ### 1.2 当前基线（2026-11-28）
 
-- 文档编写时 `main` 基线：`607be39`（CLA allowlist 加入维护者）；本手册合并后以 `git log` 为准。
-- 最新版本：`v0.0.1`（tag `5a3ef96`，2026-11-28）。
-- 活跃分支：
-  - `main`：唯一长期分支，始终可发布。远端当前实际只有这一条长期分支。
+- 文档编写时 `main` 基线：`4859b71`（v0.0.4 后的设置窗口修复）；本手册合并后以 `git log` 为准。
+- 最新稳定版本：`v0.0.4`（2026-11-28）。
+- 长期分支：
+  - `beta`：集成分支。所有功能、修复、文档、重构 PR 的默认目标分支；beta 版本从 `beta` 打 `vX.Y.Z-beta.N` tag，发布 GitHub Pre-release 供测试。
+  - `main`：稳定分支。只接受由 `beta` 发起的发布 PR；正式版本从 `main` 打 `vX.Y.Z` tag。
   - `cla-signatures`：CLA 机器人写入签名数据的分支；**仓库初始化时必须手动创建**（从 `main` 建分支，放 `signatures/cla.json`，初始内容 `{"signedContributors":[]}`），否则首次 PR 的 CLA 检查会报 `Branch cla-signatures not found`。**不要手动改签名数据、不要合并进 main**。
+- 临时分支从 `beta` 切出、合回 `beta`；`main` 不接普通功能分支。
 - 已清理/仅本地的引用：
-  - `feat/keyboard-sound` 等历史功能分支已在远端清理，需要时从 `main` 重新开。
+  - `feat/keyboard-sound` 等历史功能分支已在远端清理，需要时从 `beta` 重新开。
   - `reference/upstream-1.3.2-decompiled` 不是远端分支；如果本地还保留这个目录或分支，**只作对照，不是产品代码，永远不合并、不推送**。
 
 ### 1.3 成熟度盘点
 
 | 能力 | 当前状态 | 本手册的处理 |
 | --- | --- | --- |
-| 分支模型 | 实际上只有 `main` + 功能分支 | 明确 GitHub Flow 与命名规则 |
+| 分支模型 | 实际上只有 `main` + 功能分支 | 改为 `beta` 集成分支 + `main` 稳定分支，明确命名与流转规则 |
 | PR 模板 | 只有「改动 / 验证」两段 | 换成带检查项的完整模板 |
 | Issue 模板 | 只有功能模板 | 增加 Bug 模板、关闭空白 Issue |
 | 代码归属 | 无 CODEOWNERS | 增加 `CODEOWNERS`，默认维护者审查 |
@@ -72,7 +74,7 @@ Pudding 是一个 Windows 桌面宠物：一只猫趴在键盘前，跟随打字
 
 ## 2. 五条不可破坏的管理原则
 
-1. **`main` 始终可发布。** 任何合并进 `main` 的提交都必须通过 CI；半成品用功能开关或留在功能分支，不靠「先合了再说」。
+1. **`main` 始终可发布，`beta` 负责集成。** 日常功能、修复、文档、重构一律先合入 `beta`；只有 `beta` 测试通过后，才通过发布 PR 合入 `main`。半成品留在功能分支或 `beta`，不靠「先合了再说」。
 2. **一个 PR 只做一件事。** 能拆就拆；格式化、重命名、功能混在一个 PR 里，审查成本会成倍增加。
 3. **隐私是硬约束。** 只传按键按下/抬起事件，不记录按键内容；统计只保存次数、时长等聚合数据。任何新增网络请求、新增依赖、新增日志字段都要单独说明。
 4. **三端接口保持可适配，发布只做 Windows。** 菜单项、设置键名、默认值、`cat.options` 在 `mac/`、`win/`、`linux/` 三套外壳里使用同名接口；`win/src/main.rs` 参照 `mac/App.swift`、`mac/AppMenu.swift` 写，`linux/src/main.js` 参照 `win/src/main.rs` 写。当前 CI 与 Release 只构建 Windows，mac/linux 不参与发布门禁；涉及设置键名、默认值或 `cat.options` 的改动，要顺手把另外两端源码对齐，避免未来适配返工。
@@ -101,19 +103,24 @@ Pudding 是一个 Windows 桌面宠物：一只猫趴在键盘前，跟随打字
 
 ## 4. 分支模型
 
-### 4.1 采用轻量 GitHub Flow
+### 4.1 beta 集成分支 + main 稳定分支
 
-Pudding 当前是单人维护、单平台发布、发布频率不高，**不设长期 `develop` 分支**。双长期分支需要不断双向合并，对小项目是净负担。
+Pudding 采用两个长期分支：
+
+- `beta`：集成分支。所有功能、修复、文档、重构 PR 默认合入这里；每个测试版本从 `beta` 打 `vX.Y.Z-beta.N` tag。
+- `main`：稳定分支。只接收 `beta -> main` 的发布 PR；正式版本从 `main` 打 `vX.Y.Z` tag。
+
+这样测试版本不会直接进入正式版代码线；`main` 始终对应已经过 beta 测试的快照。
 
 | 分支 | 类型 | 从哪来 | 合到哪 | 用途 |
 | --- | --- | --- | --- | --- |
-| `main` | 长期 | — | — | 唯一稳定主线，始终可发布 |
-| `feat/<slug>` | 临时 | `main` | `main`（squash） | 新功能 |
-| `fix/<slug>` | 临时 | `main` | `main`（squash） | 普通 Bug 修复 |
-| `docs/<slug>` | 临时 | `main` | `main`（squash） | 纯文档 |
-| `chore/<slug>` | 临时 | `main` | `main`（squash） | 构建、依赖、杂项 |
-| `release/<x.y>` | 临时 | `main` | `main`（merge） | Beta 需要稳定期时冻结功能，只收修复 |
-| `hotfix/<x.y.z>` | 临时 | 最新发布 tag | `main` + 对应 `release` | 线上紧急修复 |
+| `beta` | 长期 | — | — | 日常集成分支，所有 PR 的默认目标 |
+| `main` | 长期 | — | — | 稳定发布分支，只接 `beta` 的发布 PR |
+| `feat/<slug>` | 临时 | `beta` | `beta`（squash） | 新功能 |
+| `fix/<slug>` | 临时 | `beta` | `beta`（squash） | 普通 Bug 修复 |
+| `docs/<slug>` | 临时 | `beta` | `beta`（squash） | 纯文档 |
+| `chore/<slug>` | 临时 | `beta` | `beta`（squash） | 构建、依赖、杂项 |
+| `hotfix/<x.y.z>` | 临时 | `main` 或 `beta` | `beta`（再随发布 PR 合入 `main`） | 线上紧急修复；不直接进 `main` |
 
 ### 4.2 命名规则
 
@@ -124,27 +131,31 @@ Pudding 当前是单人维护、单平台发布、发布频率不高，**不设�
 
 ### 4.3 分支流转图
 
-默认路径不经过 Beta：
-
 ```mermaid
 gitGraph
-    commit id: "v0.0.1"
-    branch feat/keyboard-sound
-    commit id: "feat: 键盘音效"
-    commit id: "fix: 设置页键名"
+    commit id: "v0.0.4"
+    branch beta
+    commit id: "feat: 新版设置"
+    commit id: "fix: 设置保存"
+    commit id: "chore(release): 0.0.5-beta.1" tag: "v0.0.5-beta.1"
+    commit id: "fix: beta.1 问题"
+    commit id: "chore(release): 0.0.5-beta.2" tag: "v0.0.5-beta.2"
     checkout main
-    merge feat/keyboard-sound
-    commit id: "chore(release): 0.1.0" tag: "v0.1.0"
-    branch fix/update-restart
-    commit id: "fix: 更新后重启"
-    checkout main
-    merge fix/update-restart
-    commit id: "chore(release): 0.1.1" tag: "v0.1.1"
+    merge beta id: "release: 0.0.5"
+    commit id: "chore(release): 0.0.5" tag: "v0.0.5"
 ```
 
-只有大改动需要外部测试时，才从 `main` 临时切 `release/x.y`，在该分支打 `beta.N` tag；测试通过后在同一分支转正式版，再合回 `main` 并删除该分支。
+规则：
 
-### 4.4 `main` 分支保护（必须在 GitHub 设置里打开）
+1. 功能、修复、文档 PR 一律从 `beta` 切出，合回 `beta`。
+2. `beta` 上测试稳定后，把 `win/package.json` 版本改为正式版，写 `CHANGELOG.md` 与 `docs/release-notes/vX.Y.Z.md`。
+3. 从 `beta` 向 `main` 开唯一允许的发布 PR，使用 **Merge commit** 合并，保留 beta 的提交历史。
+4. 合并后在 `main` 上打 `vX.Y.Z` tag，触发正式 Release。
+5. 发布后 `main` 与 `beta` 保持父子关系；下一次从 `beta` 继续开发，不再从 `main` 开功能分支。
+
+### 4.4 分支保护（必须在 GitHub 设置里打开）
+
+**`main` 分支保护**
 
 打开路径：仓库 **Settings → Branches → Add branch protection rule**，分支名填 `main`。
 
@@ -155,30 +166,35 @@ gitGraph
   - Dismiss stale pull request approvals when new commits are pushed
   - Require review from Code Owners：暂不开启（单人或只有一位可审查的维护者时，自己的 PR 无法满足 Code Owner 审查；增加第二位维护者后再开启）
 - [x] **Require status checks to pass before merging**
-  - 选择 `PR Check` workflow 的 `pr-check` job（GitHub 界面显示为 `PR Check / pr-check`）作为 Required check。
-  - `Build` workflow 的 Windows 构建（`Build / windows`）作为代码 PR 的额外检查，不设为唯一 Required check。
-  - **为什么采用方案 2**：`build.yml` 的 PR 触发带 `paths` 过滤（只含 `win/**`、`web/**` 和自身），纯文档 PR 不会触发该 workflow；如果把它直接设为 required check，这类 PR 会一直停在 `Expected`。本手册采用方案②：新增所有 PR 都跑的轻量 `pr-check.yml`（校验版本号格式、`win/tauri.conf.json` 指向、关键文档存在），把 `pr-check` 设为 required；`Build` 继续负责代码 PR 的 Windows 构建，不承担全量必过职责。`pr-check.yml` 见 `extras/pr-check.yml`，职责见 10.4。
+  - 选择 `PR Check` workflow 的 `pr-check` job（GitHub 界面显示为 `PR Check / pr-check`）。
+  - 选择 `Main PR Guard` workflow 的 `only-beta` job（GitHub 界面显示为 `Main PR Guard / only-beta`），确保来源分支必须是 `beta`。
+  - `Build` workflow 的 Windows 构建（`Build / windows`）作为代码 PR 的额外检查，不设为 Required check。
+  - **为什么 `pr-check` 是 Required**：`build.yml` 的 PR 触发带 `paths` 过滤（只含 `win/**`、`web/**` 和自身），纯文档 PR 不会触发；`pr-check.yml` 没有 paths 过滤，所有 PR 都能通过。
   - Require branches to be up to date before merging
 - [x] **Require conversation resolution before merging**
 - [x] **Do not allow bypassing the above settings**（Include administrators）
 - [x] **Restrict force pushes**（禁止 force push）
 - [x] **Restrict deletions**（禁止删除 main）
 
-可选：**Require signed commits**（如果维护者本地已配置 GPG/SSH 签名）。不必强求贡献者签名，否则会劝退第一次贡献的人。
+**`beta` 分支保护**
 
-**仓库合并设置**（Settings → General → Pull Requests）：保留 `Allow squash merging` 与 `Allow merge commits`，关闭 `Allow rebase merging`。日常 PR 用 squash；`release/x.y` → `main` 用 merge commit 保留发布边界。
+同样路径，分支名填 `beta`：
 
-如果本地还保留 `reference/upstream-1.3.2-decompiled` 目录或分支，用 README 或置顶 Issue 说明「只读参考，不合并、不推送」即可；远端当前没有这条分支，无需配置分支保护。
+- [x] **Require a pull request before merging**（Approvals 0）
+- [x] **Require status checks to pass before merging**：选择 `pr-check`；`Build / windows` 作为代码 PR 的额外检查。
+- [x] **Require branches to be up to date before merging**
+- [x] **Require conversation resolution before merging**
+- [x] **Do not allow bypassing the above settings**
+- [x] **Restrict force pushes** / **Restrict deletions**
 
-### 4.5 什么时候升级为 `main + develop`
+**仓库合并设置**（Settings → General → Pull Requests）：保留 `Allow squash merging` 与 `Allow merge commits`，关闭 `Allow rebase merging`。功能/修复 PR 到 `beta` 用 squash；`beta` → `main` 用 merge commit 保留发布边界。
 
-满足以下任意两条时，再引入长期 `develop`：
+### 4.5 落地检查
 
-- 有第二位长期维护者，且合并频率达到每周多次；
-- 恢复 macOS / Linux 发布，需要同时维护多平台稳定版；
-- 需要同时支持两个以上的 minor 版本（例如 v0.2.x 与 v0.3.x 并行维护）。
-
-升级后的模型：`develop` 接日常 PR，`release/x.y` 从 `develop` 切，`main` 只接 `release` 与 `hotfix`。在升级前，不提前制造空分支。
+- 新仓库初始化时先创建 `beta`（从当前 `main` 切出），再打开两条分支保护。
+- 任何功能分支 PR 如果目标写成 `main`，`Main PR Guard / only-beta` 会直接失败；把它改到 `beta` 重新开。
+- 如果误把 `main` 的提交直接推到远端，先停止后续操作，按 9.5 处理；不要用 force push 掩盖问题。
+- `reference/upstream-1.3.2-decompiled` 如果本地保留，只作技术对照，不合并、不推送。
 
 ---
 
@@ -269,17 +285,17 @@ cd Pudding
 # 2. 添加上游
 git remote add upstream https://github.com/weng5040/Pudding.git
 
-# 3. 从最新 main 开分支
+# 3. 从最新 beta 开分支
 git fetch upstream
-git switch main
-git merge --ff-only upstream/main
+git switch beta
+git merge --ff-only upstream/beta
 git switch -c feat/short-name
 
 # 4. 开发、提交
 git add <改动的文件>
 git commit -m "feat(web): 增加键盘音效开关"
 
-# 5. 推送并开 PR（目标分支必须是 main）
+# 5. 推送并开 PR（目标分支必须是 beta）
 git push -u origin feat/short-name
 ```
 
@@ -287,7 +303,7 @@ git push -u origin feat/short-name
 
 ### 6.2 PR 必须满足的条件
 
-- 标题符合 Conventional Commits（见第 7 节），因为 squash 后它将成为 `main` 的提交标题。
+- 标题符合 Conventional Commits（见第 7 节），因为 squash 后它将成为 `beta` 的提交标题。
 - 描述使用仓库模板，写清「改了什么、为什么、怎么验证」。
 - 关联 Issue：`Closes #123`。
 - 只包含一个主题；无关的格式化、重命名拆出去。
@@ -326,7 +342,7 @@ git push -u origin feat/short-name
 
 **合并**
 
-- [ ] 普通功能/修复 PR 使用 **Squash and merge**；`release/x.y` → `main` 使用 merge commit（见 6.4）。
+- [ ] 普通功能/修复 PR 使用 **Squash and merge** 合入 `beta`；`beta` → `main` 使用 merge commit（见 6.4）。
 - [ ] Squash 标题符合 Conventional Commits。
 - [ ] 合并后删除远程功能分支。
 - [ ] 确认 Issue 被 `Closes #` 自动关闭。
@@ -335,10 +351,10 @@ git push -u origin feat/short-name
 
 | 场景 | 策略 |
 | --- | --- |
-| 功能 / 修复 / 文档 PR → `main` | **Squash and merge**，一个 PR 对应一个干净提交 |
-| `release/x.y` → `main` | **Merge commit**，保留发布分支的边界（不要 squash 掉整个发布历史） |
-| `main` → `release/x.y`（同步修复） | Merge commit 或 cherry-pick，按实际情况选，避免重复提交 |
-| `hotfix/x.y.z` → `main` | Squash 或 merge 均可；必须同时 cherry-pick 到仍在维护的 `release` 分支 |
+| 功能 / 修复 / 文档 PR → `beta` | **Squash and merge**，一个 PR 对应一个干净提交 |
+| `beta` → `main` 发布 PR | **Merge commit**，保留 beta 的提交历史与发布边界；不要 squash |
+| `hotfix/*` → `beta` | 先修在 `hotfix`，PR 合入 `beta`；随后按发布 PR 合入 `main` |
+| `main` → `beta`（同步） | 正常不需要；`main` 是 `beta` 的后代。若 `main` 有独立修复，先合回 `beta` 再走发布 PR |
 
 禁止：直接向 `main` push、force push 已审查的 PR（除非维护者明确要求并通知审查人）、把 `reference/` 分支合入任何产品分支。
 
@@ -395,11 +411,12 @@ scope 建议：`web`、`win`、`mac`、`linux`、`site`、`tools`、`ci`、`docs
 
 ### 8.1 版本号规则
 
-采用 SemVer 2.0.0：`MAJOR.MINOR.PATCH`。
+采用 SemVer 2.0.0：`MAJOR.MINOR.PATCH`，测试版加预发布后缀 `MAJOR.MINOR.PATCH-beta.N`。
 
 - `MAJOR`：不兼容的大改（1.0 之前暂不承诺稳定 API）。
 - `MINOR`：向后兼容的新功能。
 - `PATCH`：向后兼容的修复。
+- `beta.N`：beta 测试序号，仅用于 `beta` 分支的 Pre-release。
 
 0.x 阶段特例：`0.x.0` 的 MINOR 可以包含破坏性变更，但必须在发布说明里明确写「不兼容变更」。1.0.0 之后严格执行 SemVer。
 
@@ -407,41 +424,42 @@ scope 建议：`web`、`win`、`mac`、`linux`、`site`、`tools`、`ci`、`docs
 
 **`win/package.json` 的 `version` 是唯一来源。** `win/tauri.conf.json` 的 `version` 指向 `./package.json`，`win/Cargo.toml` 的版本不使用。
 
-发布 tag 必须是 `v` + `win/package.json` 的版本，例如 `v0.1.0`。`build.yml` 的 `plan` job 会校验；不一致直接失败。
+- Beta：`win/package.json` 写 `0.1.0-beta.1`，tag 为 `v0.1.0-beta.1`。
+- Stable：`win/package.json` 写 `0.1.0`，tag 为 `v0.1.0`。
+- `build.yml` 的 `plan` job 会校验 tag 与 `win/package.json` 完全一致，并检查 tag 所在提交属于 `origin/beta`（beta tag）或 `origin/main`（stable tag）；不一致直接失败。
 
 `linux/package.json` 与 `mac/Info.plist` 也有版本号，但当前不参与 Windows 发布校验：`build.yml` 的 `plan` job 只读 `win/package.json`，不会因它们不一致失败。为了让未来适配少补账，建议在 minor 发布时顺手同步这两处；patch 发布不强制。将来恢复 macOS / Linux 发布时，再按各自平台要求单独加进 `plan` job 与 tag 校验。
 
 ### 8.3 Tag 格式
 
-| 通道 | Tag 示例 | 说明 |
-| --- | --- | --- |
-| Dev build | 不打 tag | 只做 Actions artifact，不创建 GitHub Release |
-| Beta（可选） | `v0.1.0-beta.1` | 仅在需要外部测试时临时使用，必须标记 Pre-release |
-| Stable | `v0.1.0` | 正式 Release，生成 `latest.json` |
-| Hotfix | `v0.1.1` | 从上一稳定 tag 切出，走正式 Release |
+| 通道 | Tag 示例 | 来源分支 | 说明 |
+| --- | --- | --- | --- |
+| Dev build | 不打 tag | PR 分支 | 只做 Actions artifact，不创建 GitHub Release |
+| Beta | `v0.1.0-beta.1` | `beta` | GitHub Pre-release，供测试；不进入 `releases/latest` |
+| Stable | `v0.1.0` | `main` | 正式 Release，生成 `latest.json` 并标记 Latest |
+| Hotfix | `v0.1.1` | `main` | 从上一稳定版修复；仍走 beta→main 发布 PR |
 
 规则：
 
 - tag 一旦推送就不移动、不删除、不复用。
-- Beta 序号从 1 递增：`beta.1`、`beta.2`；不要用 `beta` 无序号。
+- Beta 序号从 1 递增：`beta.1`、`beta.2`；不要用无序号 `beta`。
 - 预发布版本排序：`beta.1 < beta.2 < 正式版`。
-- Stable / Hotfix tag 必须打在 `main` 的提交上（Hotfix 打在合并后的 `main` 提交上）；Beta tag 打在 `release/x.y` 分支的提交上，不并入 `main`，直到该版本转正式。
+- Beta tag 必须打在 `beta` 的提交上；Stable / Hotfix tag 必须打在 `main` 的提交上。
+- Beta Release 必须勾选 **Pre-release**；`build.yml` 会自动加 `--prerelease`。
 
-### 8.4 「2 + 1」发布策略
+### 8.4 Beta → Stable 两段式发布
 
-**常规只保留 Dev build 与 Stable 两类产物；Beta 是「+1」，仅在大改动需要外部测试时临时使用，不是固定节奏。**
+所有面向用户的代码改动都先进入 `beta`，发 `vX.Y.Z-beta.N` 测试；测试通过后，才把 `beta` 合入 `main` 并发正式版。Dev build 只是 PR/分支验证产物，不是发布通道。
 
 | 通道 | 触发方式 | 来源 | 产物 | 给谁 |
 | --- | --- | --- | --- | --- |
-| Dev build（开发构建） | PR 由现有 `build.yml` 构建；可选在 `main` push 或手动触发 `dev-build.yml` | PR 分支或 `main` HEAD | GitHub Actions artifact：`Pudding.exe` + `SHA256SUMS` | 维护者与贡献者验证；不面向普通用户 |
+| Dev build（开发构建） | PR 改 `win/**`、`web/**` 时由 `build.yml` 构建；或手动触发 `dev-build.yml` | PR 分支 | GitHub Actions artifact：`Pudding.exe` + `SHA256SUMS` | 维护者与贡献者验证；不面向普通用户 |
+| Beta（测试版） | 维护者手动打 `vX.Y.Z-beta.N` | `beta` | GitHub Pre-release：`Pudding.exe`、`.sig`、`latest.json`、`SHA256SUMS` | 愿意帮忙测试的用户 |
 | Stable（正式版） | 维护者手动打 `vX.Y.Z` | `main` | GitHub Release：`Pudding.exe`、`.sig`、`latest.json`、`SHA256SUMS` | 所有用户 |
-| Beta（可选、临时） | 维护者手动打 `vX.Y.Z-beta.N` | `release/x.y` | GitHub Pre-release：资产同 Stable | 愿意帮忙测试的用户；测完即结束 |
 
-普通版本直接从 Dev build 验证后进入 9.3 的 Stable 流程，**跳过 9.2**。只有自动更新、配置迁移、核心交互大改等高风险改动，才临时发一次 Beta。
+**Beta 红线**：必须 Pre-release。GitHub 的 `releases/latest` 会排除预发布；如果 Beta 被标成正式 Release，稳定用户的自动更新会收到 Beta。
 
-**Dev build 红线**：不得创建 `v*` tag，不得创建 GitHub Release，不得生成会被 `/releases/latest/download/latest.json` 命中的文件。否则开发构建可能进入稳定用户的自动更新链路。
-
-**Beta 红线**：必须在 GitHub Release 页面勾选 **Pre-release**。GitHub 的 `releases/latest` 会排除预发布；如果 Beta 被标成正式 Release，稳定用户的自动更新会直接收到 Beta。当前 `build.yml` 未自动加 `--prerelease`，发布 Beta 后必须手动检查并勾选（或在 workflow 中补上，见 9.6）。
+**Stable 红线**：只从 `main` 的提交打 tag；`main` 只能由 `beta` 发布 PR 合入。不要用 `main` 直接修 bug 或跳过 beta 测试。
 
 ---
 
@@ -452,89 +470,72 @@ scope 建议：`web`、`win`、`mac`、`linux`、`site`、`tools`、`ci`、`docs
 完整检查项见 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)。最低要求：
 
 - 里程碑内所有 `release-blocker` 已关闭；
-- `main` 的 CI 全绿；
-- `win/package.json` 版本已更新；
-- `CHANGELOG.md` 与 `docs/release-notes/vX.Y.Z.md` 已写好；
+- `beta` 的 CI 全绿；
+- `win/package.json` 版本已更新为本次 beta 或 stable 版本；
+- `CHANGELOG.md` 与 `docs/release-notes/vX.Y.Z.md` 已写好（beta 可写 `vX.Y.Z-beta.N.md`，没有则回退到 `vX.Y.Z.md`）；
 - 本地 `cd win && npm ci && npm run portable` 通过，并在干净 Windows 环境启动验证；
 - 自动更新的签名私钥可用（`TAURI_SIGNING_PRIVATE_KEY` Secret 存在且未过期）。
 
-### 9.2 按需 Beta 发布步骤（默认跳过）
+### 9.2 Beta 发布步骤
 
-只有自动更新、配置迁移、核心交互大改等需要外部测试的改动，才临时发 Beta；普通功能与小修小补直接走 9.3。Beta 不是每个 milestone 的必经阶段。
-
-Beta 只走临时 `release/x.y` 分支，不直接在 `main` 上改版本或提交；`main` 受保护，所有改动都必须经过 PR。
+Beta 是每个待测试版本的必经步骤，不再使用临时 `release/x.y` 分支。
 
 ```bash
-# 1. 从最新 main 切出 release 分支
-git switch main
+# 1. 同步 beta
+git switch beta
 git pull --ff-only
-git switch -c release/0.1
 
-# 2. 更新版本号（只改 win/package.json；mac/linux 不参与本次发布）
-#    0.1.0-beta.1
+# 2. 更新版本号（只改 win/package.json 与 win/package-lock.json；mac/linux 不参与本次发布）
+#    例如 0.1.0-beta.1
 
-# 3. 写发布说明
+# 3. 写发布说明（可选；没有则 build.yml 回退到 v0.1.0.md）
 #    docs/release-notes/v0.1.0-beta.1.md
 
-git add win/package.json docs/release-notes/v0.1.0-beta.1.md
+git add win/package.json win/package-lock.json docs/release-notes/v0.1.0-beta.1.md
 git commit -m "chore(release): 0.1.0-beta.1"
-git push -u origin release/0.1
+git push origin beta
 ```
 
-Beta tag 直接打在 `release/0.1` 分支上，**不合并到 `main`**；等测试通过后，再按 9.3 把同一分支转成正式版并合入 `main`。
+Beta tag 直接打在 `beta` 分支上：
 
 ```bash
-git switch release/0.1
+git switch beta
+git pull --ff-only
 git tag -a v0.1.0-beta.1 -m "Pudding v0.1.0-beta.1"
 git push origin v0.1.0-beta.1
 ```
 
-如果 `beta.1` 之后还要修问题，继续在 `release/0.1` 上提交，重复「commit → push → 打 `beta.N` tag」；不要把这些 beta 提交合入 `main`。
+如果 `beta.1` 之后还要修问题，继续在 `beta` 上提交，重复「commit → push → 打 `beta.N` tag」；不要在 `main` 上修 beta 问题。
 
 发布后检查：
 
-- Actions 的 `Build` workflow 成功；
-- GitHub Release 已创建，且已勾选 **Pre-release**；
-- 资产包含 `Pudding.exe`、`Pudding.exe.sig`、`latest.json`、`SHA256SUMS`（没有签名私钥时不会有 `.sig` 和 `latest.json`，见 9.6）；
+- Actions 的 `Build` workflow 成功，`publish` 生成的是 **Pre-release**；
+- 资产包含 `Pudding.exe`、`Pudding.exe.sig`、`latest.json`、`SHA256SUMS`（没有签名私钥时不会有 `.sig` 和 `latest.json`，见 9.5）；
 - 在一台干净 Windows 机器上下载并启动；
-- 从上一个稳定版手动升级测试（Beta 不作为稳定通道推送，需手动下载覆盖）。
+- 从上一个稳定版手动升级测试（Beta 不进入稳定通道，需手动下载覆盖）；
+- 测试发现的问题继续在 `beta` 修，重新发下一个 `beta.N`。
 
 ### 9.3 正式版发布步骤
 
-正式版是默认发布路径，不以先发 Beta 为前提。若本次发过 Beta，先确认测试通过；未发 Beta 则完成正常冒烟测试即可。
-
-发版提交也走 PR：没有 Beta 分支时，从 `main` 切一个 `chore/release-x.y.z` 分支，改版本、CHANGELOG 和发布说明，PR 用 **Squash and merge** 合入 `main`，再打 tag。若本次发过 Beta，直接在该 `release/x.y` 分支上把版本改为正式版，PR 用 **Merge commit** 合并。
+Beta 测试通过后，把 `beta` 的正式版本提交通过 **Merge commit** 合入 `main`，再从 `main` 打 tag。
 
 ```bash
-# 1. 同步 main
-git switch main
+# 1. 同步 beta
+git switch beta
 git pull --ff-only
 
-# 2. 默认路径：开一个发布准备分支（不要直接改 main）
-git switch -c chore/release-0.1.0
-
-# 3. 版本号改为正式版，例如 0.1.0（只改 win/package.json；mac/linux 不参与发布）
-# 4. 更新 CHANGELOG.md：把 [Unreleased] 整理为 [0.1.0] - 2026-12-01
-# 5. 写 docs/release-notes/v0.1.0.md
-
-git add win/package.json CHANGELOG.md docs/release-notes/v0.1.0.md
+# 2. 版本号改为正式版，例如 0.1.0（只改 win/package.json 与 win/package-lock.json）
+# 3. 更新 CHANGELOG.md：把 [Unreleased] 整理为 [0.1.0] - 2026-12-01
+# 4. 写 docs/release-notes/v0.1.0.md
+# 5. 提交并推送 beta
+git add win/package.json win/package-lock.json CHANGELOG.md docs/release-notes/v0.1.0.md
 git commit -m "chore(release): 0.1.0"
-git push -u origin chore/release-0.1.0
+git push origin beta
 ```
 
-若本次走 Beta 分支，则直接在 `release/0.1` 上完成正式版准备：
+在 GitHub 开 PR：`beta` → `main`，标题 `chore(release): 0.1.0`，使用 **Merge commit** 合并。等待 `Main PR Guard / only-beta`、`PR Check / pr-check` 与 `Build / windows` 通过。
 
-```bash
-git switch release/0.1
-# 把 win/package.json 改为 0.1.0（mac/linux 不参与发布）
-# 更新 CHANGELOG.md 与 docs/release-notes/v0.1.0.md
-
-git add win/package.json CHANGELOG.md docs/release-notes/v0.1.0.md
-git commit -m "chore(release): 0.1.0"
-git push origin release/0.1
-```
-
-在 GitHub 开 PR：`chore/release-0.1.0` → `main`，使用 **Squash and merge**。若本次走的是 `release/x.y`，则在那个分支上提交，PR 用 **Merge commit** 合并。合并后从 `main` 打 tag：
+合并后从 `main` 打 tag：
 
 ```bash
 git switch main
@@ -550,39 +551,34 @@ git push origin v0.1.0
 - `SHA256SUMS` 可校验；
 - 用上一稳定版测试自动更新：启动 → 检查更新 → 下载 → 自替换 → 重启后版本正确；
 - 关闭 `v0.1.0` 里程碑，创建下一个里程碑；
-- 若使用了 `release/0.1`，确认已合入 `main` 后删除该分支。
+- `beta` 继续作为下一版本的集成分支，不需要删除或重建。
 
 ### 9.4 Hotfix 发布步骤
 
+Hotfix 仍走 beta 集成，不直接进 `main`。
+
 ```bash
-# 从最新稳定 tag 切出，而不是从 main 的任意位置
-git switch -c hotfix/0.1.1 v0.1.0
+# 从 beta 切出 hotfix 分支（如果 bug 只影响稳定版，也从 main 的对应 tag 参考修复）
+git switch beta
+git pull --ff-only
+git switch -c hotfix/0.1.1
 
 # 修复、提交
 git add <修复文件>
 git commit -m "fix(win): 修复更新后无法启动"
 
 # 版本号改为 0.1.1，写 CHANGELOG 与 release-notes
-git add win/package.json CHANGELOG.md docs/release-notes/v0.1.1.md
+git add win/package.json win/package-lock.json CHANGELOG.md docs/release-notes/v0.1.1.md
 git commit -m "chore(release): 0.1.1"
 
 git push -u origin hotfix/0.1.1
 ```
 
-在 GitHub 开 PR：`hotfix/0.1.1` → `main`，用 **Squash and merge** 或 **Merge commit** 合并；不要直接 push `main`。合并后从 `main` 打 tag：
-
-```bash
-git switch main
-git pull --ff-only
-git tag -a v0.1.1 -m "Pudding v0.1.1"
-git push origin v0.1.1
-```
-
-如果存在 `release/0.1` 分支，把 hotfix 提交 cherry-pick 过去，避免下一版丢失。Hotfix 也必须走完整检查清单，不能因为「急」跳过启动验证。
+在 GitHub 开 PR：`hotfix/0.1.1` → `beta`，用 **Squash and merge** 合并；随后按 9.2 发 `v0.1.0-beta.N` 验证，或直接按 9.3 走 `beta` → `main` 的紧急发布 PR。Hotfix 也必须走完整检查清单，不能因为「急」跳过启动验证。
 
 ### 9.5 发布后回滚
 
-- **刚发布的版本有严重问题**：不要删除 tag（已下载用户无法回退），而是立即发一个新的 patch 版本修复，并在 Release 说明中标注「请升级到 vX.Y.Z+1」。
+- **刚发布的版本有严重问题**：不要删除 tag（已下载用户无法回退），而是在 `beta` 上修复并尽快发一个新的 patch 版本；正式版从 `main` 走发布 PR。
 - **Release 资产损坏**：可以删除该 Release 的资产并重新上传同一 tag 的构建产物，但必须确认 `latest.json` 与签名匹配；更稳妥的做法仍是发新 patch。
 - **自动更新把用户弄坏**：先把 `latest.json` 指向的 Release 标记为 Pre-release 或撤下，阻断新更新；再发修复版。不要修改已发布 tag 的代码。
 
@@ -597,10 +593,11 @@ git push origin v0.1.1
 必须遵守：
 
 1. **私钥只放 GitHub Secrets，绝不入库。** `signing/` 已在 `.gitignore`，备份放在离线加密介质；私钥丢失意味着现有用户无法再收到自动更新，只能手动重装。
-2. **`latest.json` 的 URL 必须指向同版本 tag 的资产。** 当前模板是 `releases/download/v${VERSION}/Pudding.exe`；如果 tag 与 `package.json` 不一致，CI 会失败，不要绕过。
-3. **Beta 必须 Pre-release。** 否则稳定通道会收到 Beta。当前 workflow 没有自动标记，发布后手动勾选；交付包 `extras/build-prerelease.patch` 提供了自动按版本号加 `--prerelease` 的补丁，建议在第一次 Beta 前应用。
-4. **Dev build 不生成 `latest.json`。** 开发构建只上传 artifact，避免污染更新通道。
-5. **签名失败不要发布。** 如果 Actions 日志出现「TAURI_SIGNING_PRIVATE_KEY 未设置，跳过签名」，该 Release 只能作为手动下载版，不能依赖自动更新；正式版必须重新跑一次带签名的构建。
+2. **`latest.json` 的 URL 必须指向同版本 tag 的资产。** Beta 的 URL 是 `releases/download/v0.1.0-beta.1/Pudding.exe`，Stable 是 `releases/download/v0.1.0/Pudding.exe`；tag 与 `package.json` 不一致时 CI 会失败，不要绕过。
+3. **Beta 必须 Pre-release。** `build.yml` 已按 `CHANNEL=beta` 自动加 `--prerelease`；不要手动改成正式 Release。
+4. **Stable 必须 Latest。** `build.yml` 的 `CHANNEL=stable` 会加 `--latest`；beta 不能覆盖稳定通道。
+5. **Dev build 不生成 `latest.json`。** 开发构建只上传 artifact，避免污染更新通道。
+6. **签名失败不要发布。** 如果 Actions 日志出现「TAURI_SIGNING_PRIVATE_KEY 未设置，跳过签名」，该 Release 只能作为手动下载版，不能依赖自动更新；正式版必须重新跑一次带签名的构建。
 
 ---
 
@@ -610,8 +607,9 @@ git push origin v0.1.1
 
 | Workflow | 触发 | 做什么 |
 | --- | --- | --- |
-| `build.yml` | PR 改 `win/**`、`web/**`、workflow 本身；push `v*` tag；手动 | 校验版本 → Windows 构建 `npm run portable` → 可选签名 → 上传 artifact；tag 时创建/更新 GitHub Release |
-| `pr-check.yml` | 所有 PR（无 paths 过滤） | 轻量检查：`win/package.json` 版本格式、`win/tauri.conf.json` 指针、关键文档存在；作为 `main` 的 Required check |
+| `build.yml` | PR 改 `win/**`、`web/**`、workflow 本身；push `v*` tag；手动 | 校验 tag 通道与来源分支 → Windows 构建 `npm run portable` → 可选签名 → 上传 artifact；tag 时创建 Beta Pre-release 或 Stable Release |
+| `pr-check.yml` | 所有 PR（无 paths 过滤） | 轻量检查：`win/package.json` 版本格式、`win/tauri.conf.json` 指针、关键文档存在；作为 `beta` 与 `main` 的 Required check |
+| `main-pr-guard.yml` | PR 目标为 `main` | 只允许 `weng5040:beta` 来源的发布 PR；其他来源失败 |
 | `cla.yml` | PR 打开/更新、评论 | CLA 机器人检查签名，写入 `cla-signatures` 分支 |
 
 ### 10.2 质量门禁
@@ -619,6 +617,7 @@ git push origin v0.1.1
 合并前必须满足：
 
 - [ ] `pr-check.yml` 通过（所有 PR）。
+- [ ] `main-pr-guard.yml` 通过（目标是 `main` 的 PR）。
 - [ ] `build.yml` 的 Windows 构建通过（PR 涉及 `win/` 或 `web/` 时）。
 - [ ] 没有新增编译警告（至少不增加）。
 - [ ] 手动验证路径已记录在 PR 描述。
@@ -637,11 +636,12 @@ git push origin v0.1.1
 
 ### 10.4 建议补充的 workflow（按优先级）
 
-1. **`pr-check.yml`（必做）**：所有 PR 触发，不设 `paths` 过滤；校验 `win/package.json` 的版本格式、`win/tauri.conf.json` 的 `version` 指向 `./package.json`、关键文档存在。把它的 `pr-check` job 设为 `main` 的 Required check，解决 `build.yml` paths 过滤导致纯文档 PR 卡在 `Expected` 的问题。可直接使用交付包中的 `extras/pr-check.yml`。
-2. **`dev-build.yml`（可选）**：在 `main` 有 `win/**`、`web/**` 变更时构建，也支持手动触发；只上传 artifact，不创建 Release。PR 的 Dev build 已由现有 `build.yml` 覆盖，因此不重复跑 PR。可直接使用交付包中的 `extras/dev-build.yml`。
-3. **`release-check.yml`**：在 PR 中检查 `CHANGELOG.md` 是否更新、版本号是否被无意修改。
-4. **`lint.yml`**：`cargo fmt --check`、`cargo clippy`（`win/`），以及 `node --check` 或 ESLint（`web/`、`linux/`）。
-5. **Dependabot**：每月检查 npm / cargo 依赖，自动开 PR，走同一套 CI。
+1. **`pr-check.yml`（必做）**：所有 PR 触发，不设 `paths` 过滤；校验 `win/package.json` 的版本格式、`win/tauri.conf.json` 的 `version` 指向 `./package.json`、关键文档存在。把它的 `pr-check` job 设为 `beta` 与 `main` 的 Required check，解决 `build.yml` paths 过滤导致纯文档 PR 卡在 `Expected` 的问题。可直接使用交付包中的 `extras/pr-check.yml`。
+2. **`main-pr-guard.yml`（必做）**：只允许 `beta` 来源的 PR 进入 `main`；见 `.github/workflows/main-pr-guard.yml`。
+3. **`dev-build.yml`（可选）**：在 `beta` 有 `win/**`、`web/**` 变更时构建，也支持手动触发；只上传 artifact，不创建 Release。可直接使用交付包中的 `extras/dev-build.yml`。
+4. **`release-check.yml`**：在 PR 中检查 `CHANGELOG.md` 是否更新、版本号是否被无意修改。
+5. **`lint.yml`**：`cargo fmt --check`、`cargo clippy`（`win/`），以及 `node --check` 或 ESLint（`web/`、`linux/`）。
+6. **Dependabot**：每月检查 npm / cargo 依赖，自动开 PR，走同一套 CI。
 
 ---
 
@@ -699,11 +699,11 @@ git push origin v0.1.1
 
 | 节奏 | 做什么 |
 | --- | --- |
-| 随到随审 | PR 在 1–3 个工作日内给出首次反馈；P0 当天处理 |
+| 随到随审 | PR 在 1–3 个工作日内给出首次反馈；P0 当天处理；所有 PR 目标为 `beta` |
 | 每周一次（15 分钟） | Issue triage：补标签、定优先级、分 milestone；关闭无效 Issue |
-| 每 2–4 周 | 如果积攒了足够多用户可见改动，发一个 minor；否则只发 patch |
-| 每个 milestone | 默认 Dev build 验证后直接发正式版；只有大改动才临时 Beta → 观察 3–7 天 → 正式版 |
-| 随时 | P0 安全/崩溃问题走 hotfix，不等固定节奏 |
+| 每 2–4 周 | 如果积攒了足够多用户可见改动，发一个 minor beta 系列；测试稳定后合并 `main` 发正式版 |
+| 每个 milestone | 先在 `beta` 发 `vX.Y.Z-beta.1`，按测试结果迭代 `beta.2`、`beta.3`……至少一轮验证通过后，才走 `beta` → `main` 正式发布 |
+| 随时 | P0 安全/崩溃问题走 hotfix 到 `beta`，按紧急程度决定是否先发 beta 验证，再合并 `main` |
 
 版本支持策略：只维护最新一个 minor 的最新 patch；旧版本不再发修复。0.x 阶段不承诺长期支持（LTS）。
 
@@ -712,15 +712,15 @@ git push origin v0.1.1
 ## 14. 落地步骤（按顺序执行）
 
 1. **建标签与 CLA 分支**：按 5.2 在 GitHub Labels 中建好标签；从 `main` 新建 `cla-signatures` 分支，放入 `signatures/cla.json`，初始内容 `{"signedContributors":[]}`。
-2. **开分支保护**：按 4.4 给 `main` 加规则；把 `PR Check / pr-check` 设为 Required check。
-3. **放模板与 CI**：把本交付包中的 `.github/ISSUE_TEMPLATE/bug.yml`、`config.yml`、`pull_request_template.md`、`CODEOWNERS` 复制到仓库对应位置；把 `extras/pr-check.yml` 复制为 `.github/workflows/pr-check.yml`。
-4. **放文档**：把 `docs/PROJECT_MANAGEMENT.md`、`docs/RELEASE_CHECKLIST.md`、`docs/release-notes/TEMPLATE.md`、`README.md`、`CHANGELOG.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`CONTRIBUTING.md` 复制到仓库对应位置（`README.md` 修正过期分支说明并补贡献入口，`CONTRIBUTING.md` 更新 PR 检查说明与三端接口约束）。
+2. **建 beta 分支与保护**：从当前 `main` 创建 `beta`；按 4.4 给 `main` 和 `beta` 都加保护规则；`main` 的 Required check 增加 `PR Check / pr-check` 与 `Main PR Guard / only-beta`，`beta` 至少加 `PR Check / pr-check`。
+3. **放模板与 CI**：把本交付包中的 `.github/ISSUE_TEMPLATE/bug.yml`、`config.yml`、`pull_request_template.md`、`CODEOWNERS` 复制到仓库对应位置；把 `extras/pr-check.yml` 复制为 `.github/workflows/pr-check.yml`；把 `extras/main-pr-guard.yml` 复制为 `.github/workflows/main-pr-guard.yml`；用仓库根目录的 `build.yml` 替换 `.github/workflows/build.yml`（已含 beta/stable 通道判断）。
+4. **放文档**：把 `docs/PROJECT_MANAGEMENT.md`、`docs/RELEASE_CHECKLIST.md`、`docs/release-notes/TEMPLATE.md`、`README.md`、`CHANGELOG.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`CONTRIBUTING.md` 复制到仓库对应位置（`README.md` 修正过期分支说明并补贡献入口，`CONTRIBUTING.md` 已改为 beta→main 流程）。
 5. **建 Project**：按 5.5 建看板，打开自动添加到 Inbox。
 6. **建 milestone**：先建 `v0.1.0`，把当前计划内的 Issue 与 PR 挂进去；Issue 按优先级迁入。
 7. **确认 Secrets**：检查 `TAURI_SIGNING_PRIVATE_KEY` 是否存在；在测试 tag 上验证签名链路。
 8. **补 Dev build（可选）**：把 `extras/dev-build.yml` 复制为 `.github/workflows/dev-build.yml`，先跑手动触发，确认只出 artifact；PR 构建继续使用现有 `build.yml`。
-9. **准备 Beta 自动标记（可选）**：如可能发 Beta，执行 `git apply extras/build-prerelease.patch`，让 beta tag 自动带 `--prerelease`；应用前先备份 `.github/workflows/build.yml`。
-10. **演练一次正式版**：默认走 9.3 的 Stable 流程；只有大改动需要外部测试时，才按需演练 9.2 的 Beta，并重点检查 Pre-release 标记。
+9. **演练一次 beta**：在 `beta` 上把 `win/package.json` 改为 `0.1.0-beta.1`，写 `docs/release-notes/v0.1.0-beta.1.md`，提交后打 `v0.1.0-beta.1` tag；确认 GitHub Release 是 Pre-release，且不是 Latest。
+10. **演练一次正式版**：确认 beta 测试通过后，把版本改为 `0.1.0`，从 `beta` 向 `main` 开 PR（`Main PR Guard / only-beta` 应通过），用 **Merge commit** 合并，再从 `main` 打 `v0.1.0` tag。
 11. **核对 README**：确认「参与贡献」段落指向 `CONTRIBUTING.md` 与 `docs/PROJECT_MANAGEMENT.md`；本包自带的 `README.md` 已写好，可直接替换，也可只合并这一段。
 
 ---
@@ -744,11 +744,15 @@ node -p "require('./win/package.json').version"
 # 查看最近 tag（build.yml 在 push tag 时会校验两者一致）
 git describe --tags --abbrev=0
 
-# 打 beta tag（在 release/x.y 分支上，不要合入 main）
+# 打 beta tag（在 beta 分支上）
+git switch beta
+git pull --ff-only
 git tag -a v0.1.0-beta.1 -m "Pudding v0.1.0-beta.1"
 git push origin v0.1.0-beta.1
 
-# 打正式 tag
+# 打正式 tag（在 main 分支上，且已由 beta 发布 PR 合入）
+git switch main
+git pull --ff-only
 git tag -a v0.1.0 -m "Pudding v0.1.0"
 git push origin v0.1.0
 
