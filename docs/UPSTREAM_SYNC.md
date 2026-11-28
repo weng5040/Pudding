@@ -54,7 +54,7 @@ node tools/fork-sync/compare.mjs --baseline "D:\KeyCat\v1.3.2" --current "D:\Key
 3. **再看修改文件**：如果上游只是重构，不用动 Pudding；如果改了用户可见行为，登记到 `docs/FORK_NOTES.md` 的「待评估」。
 4. **检查本地标记**：用报告里的「Pudding 标记」确认要改的文件是否已有 `PUDDING-FORK` 标记，避免覆盖 Pudding 已有修改。
 5. **选择性移植**：只移植你确认要的功能；移植处加 `PUDDING-FORK[Fxxx]` 标记，并在台账写清「上游原来怎么做 / Pudding 为什么这样改」。
-6. **回归验证**：Windows 构建通过，至少跑一次设置窗口、右键菜单、打字跟随、投喂页和自动更新检查。
+6. **回归验证**：Windows 构建通过，至少跑一次设置窗口、右键菜单、打字跟随和自动更新检查。
 7. **提交报告**：把 `docs/fork-reports/keycat-vX.Y.Z.md` 与 `docs/FORK_NOTES.md` 的更新放进同一个 PR，合入 `beta`；不要直接改 `main`。
 
 ## 5. 判断规则

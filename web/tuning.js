@@ -188,7 +188,7 @@ const TUNING_SCHEMA = [{
     key: "nightOn",
     label: "深夜催睡",
     type: "toggle",
-    def: true,
+    def: false,
     hint: "过了下面的时间你还在用电脑，它会犯困、打哈欠，偶尔催你睡觉。"
   }, {
     key: "nightAt",
@@ -199,27 +199,6 @@ const TUNING_SCHEMA = [{
     step: 0.5,
     def: 23.5,
     fmt: hourLabel
-  }]
-}, {
-  group: "番茄钟",
-  items: [{
-    key: "pomoFocus",
-    label: "专注多久",
-    type: "range",
-    min: 5,
-    max: 60,
-    step: 5,
-    def: 25,
-    unit: "分钟"
-  }, {
-    key: "pomoBreak",
-    label: "休息多久",
-    type: "range",
-    min: 1,
-    max: 30,
-    step: 1,
-    def: 5,
-    unit: "分钟"
   }]
 }];
 const TUNING = {};
