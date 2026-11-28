@@ -1,0 +1,209 @@
+# Pudding 发布检查清单
+
+> 用法：每次发布复制一份到 Issue 或 Release 草稿中逐项勾选。任何一项不通过，不进入下一阶段。
+> 相关文档：[项目管理手册](PROJECT_MANAGEMENT.md)、[CHANGELOG.md](../CHANGELOG.md)、[CONTRIBUTING.md](../CONTRIBUTING.md)
+>
+> 默认只走 Stable / Hotfix；Beta 章节按需使用。Dev build 只检查 Actions artifact，不使用本发布清单。
+
+---
+
+## 0. 发布信息
+
+| 项目 | 内容 |
+| --- | --- |
+| 版本号 | `vX.Y.Z` / `vX.Y.Z-beta.N` |
+| 发布类型 | Stable / Hotfix / 可选 Beta |
+| 发布日期 | YYYY-MM-DD |
+| 发布负责人 | @ |
+| 对应里程碑 | `vX.Y.Z` |
+| 关联 PR / Issue | # |
+
+---
+
+## 1. 发布前（代码与文档）
+
+### 1.1 范围
+
+- [ ] 里程碑内所有 `release-blocker` Issue 已关闭。
+- [ ] 本次要发布的 PR 已全部合并到 `main`，没有遗漏的 Draft PR。
+- [ ] 没有把本地 `reference/upstream-1.3.2-decompiled` 参考目录/分支的内容合入产品分支（如本地保留）。
+- [ ] `main` 上没有未审查的直接提交。
+
+### 1.2 版本号
+
+- [ ] `win/package.json` 的 `version` 已改为目标版本（唯一来源）。
+- [ ] `win/tauri.conf.json` 仍为 `"version": "./package.json"`，没有写死版本。
+- [ ] `win/Cargo.toml` 的 `version` 仍未参与应用版本（当前为 `0.0.0` 占位，注释说明由 `tauri.conf.json` 从 `package.json` 读取）。
+- [ ] 目标 tag 与 `win/package.json` 完全一致（`v` + version）。
+- [ ] `linux/package.json` 与 `mac/Info.plist` 不参与本次 Windows 发布校验；如本次是 minor 发布，可顺手同步版本（patch 不强制）。
+
+### 1.3 变更日志与发布说明
+
+- [ ] `CHANGELOG.md` 的 `[Unreleased]` 已整理为 `[X.Y.Z] - YYYY-MM-DD`。
+- [ ] `docs/release-notes/vX.Y.Z.md` 已创建，面向用户写清：新增、改进、修复、已知问题。
+- [ ] 发布说明里写明了不兼容变更（如有）。
+- [ ] 发布说明里的下载文件名与实际产物一致：`Pudding.exe`、`latest.json`、`SHA256SUMS`。
+- [ ] README / 设置说明 / FAQ 中受本次改动影响的内容已更新。
+
+### 1.4 本地构建与冒烟测试
+
+在 Windows 机器上：
+
+```powershell
+cd win
+npm ci
+npm run portable
+```
+
+- [ ] 构建成功，产物为 `win/target/release/Pudding.exe`。
+- [ ] 双击启动，猫正常显示，托盘/菜单可用。
+- [ ] 打字时伸爪、鼠标移动时追鼠标、摸头呼噜等核心交互正常。
+- [ ] 打开设置页，修改一项设置，重启后设置保留。
+- [ ] 检查配置文件路径为 `%APPDATA%\com.weng5040.pudding\`。
+- [ ] 多显示器 / 不同 DPI 下位置正常（至少在一个副屏上试一次）。
+- [ ] 退出程序后没有残留进程。
+
+### 1.5 签名与更新链路
+
+- [ ] GitHub Secrets 中存在 `TAURI_SIGNING_PRIVATE_KEY`（如私钥有口令，另有 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）。
+- [ ] 私钥备份在离线加密介质中，且不是仓库里的 `signing/` 目录。
+- [ ] 本地或 Actions 能生成 `Pudding.exe.sig`。
+- [ ] 用上一稳定版测试更新检查时，能正确读取 `latest.json` 并验签。
+
+---
+
+## 2. 按需 Beta 发布（默认跳过）
+
+只有自动更新、配置迁移、核心交互大改等需要外部测试的改动才执行本节；普通版本直接跳到第 3 节。
+
+### 2.1 打 tag 前
+
+- [ ] 已在 `release/x.y` 上完成第 1 节全部检查。
+- [ ] 版本号与发布说明已提交到 `release/x.y`，没有合入 `main`（Beta 不进入 main）。
+- [ ] Beta 版本号形如 `0.1.0-beta.1`，序号递增，不复用旧 tag。
+- [ ] `docs/release-notes/v0.1.0-beta.1.md` 已提交。
+
+### 2.2 打 tag 与推送
+
+```bash
+git switch release/0.1
+git pull --ff-only
+git tag -a v0.1.0-beta.1 -m "Pudding v0.1.0-beta.1"
+git push origin v0.1.0-beta.1
+```
+
+- [ ] tag 推送成功。
+- [ ] `Build` workflow 的 `plan` job 版本校验通过。
+- [ ] `windows` job 构建成功。
+- [ ] `publish` job 成功创建/更新 GitHub Release。
+
+### 2.3 Release 页面检查
+
+- [ ] Release 标题与 tag 正确。
+- [ ] **已勾选 `Pre-release`**（关键：否则稳定用户会收到 Beta）。
+- [ ] 资产包含 `Pudding.exe`。
+- [ ] 资产包含 `Pudding.exe.sig`（签名链路正常时）。
+- [ ] 资产包含 `latest.json`，且 `version` 为 `0.1.0-beta.1`。
+- [ ] 资产包含 `SHA256SUMS`。
+- [ ] 下载 `Pudding.exe`，在干净 Windows 环境启动成功。
+- [ ] 从上一稳定版手动覆盖升级，启动后版本显示正确。
+
+### 2.4 Beta 观察
+
+- [ ] 收集 3–7 天反馈，记录在 milestone 或置顶 Issue。
+- [ ] P0/P1 问题已修复并进入下一个 beta 或正式版。
+- [ ] 没有未处理的 `release-blocker`。
+
+---
+
+## 3. 正式版发布
+
+### 3.1 打 tag 前
+
+- [ ] 若本次发过 Beta，观察期已结束且没有阻塞问题；未发 Beta 则已完成第 1.4 节冒烟测试。
+- [ ] 版本号改为正式版（例如 `0.1.0`），只改 `win/package.json`；`linux/package.json` 与 `mac/Info.plist` 不参与本次发布。
+- [ ] `CHANGELOG.md` 已有 `[0.1.0] - YYYY-MM-DD`。
+- [ ] `docs/release-notes/v0.1.0.md` 已提交。
+- [ ] 上述提交已通过 PR 合入 `main`（`chore/release-x.y.z` 用 squash，`release/x.y` 用 merge commit）。
+- [ ] `main` 的 CI 全绿（`PR Check` + `Build`）。
+
+### 3.2 打 tag 与推送
+
+```bash
+git switch main
+git pull --ff-only
+git tag -a v0.1.0 -m "Pudding v0.1.0"
+git push origin v0.1.0
+```
+
+- [ ] tag 推送成功。
+- [ ] `plan` job 版本校验通过。
+- [ ] `windows` job 构建成功。
+- [ ] `publish` job 成功创建/更新 GitHub Release。
+
+### 3.3 Release 页面检查
+
+- [ ] Release **不是** Pre-release，且被标记为 Latest。
+- [ ] 资产包含 `Pudding.exe`、`Pudding.exe.sig`、`latest.json`、`SHA256SUMS`。
+- [ ] `latest.json` 的 `version` 为 `0.1.0`。
+- [ ] `latest.json` 的 `platforms.windows-x86_64.url` 指向 `.../releases/download/v0.1.0/Pudding.exe`。
+- [ ] `SHA256SUMS` 中的哈希与下载文件一致。
+- [ ] 在干净 Windows 环境启动成功。
+- [ ] 用上一稳定版完成一次自动更新：检查更新 → 下载 → 自替换 → 重启 → 版本正确。
+- [ ] 自动更新后配置文件仍在 `%APPDATA%\com.weng5040.pudding\`，设置未丢失。
+
+### 3.4 发布后收尾
+
+- [ ] 关闭 `vX.Y.Z` 里程碑。
+- [ ] 未完成 Issue 移到下一个里程碑或退回 backlog。
+- [ ] 创建下一个里程碑（例如 `v0.2.0`）。
+- [ ] 如果使用了 `release/x.y`，确认已合入 `main` 后删除。
+- [ ] 删除已合并的临时分支（`feat/*`、`fix/*`、`hotfix/*`）。
+- [ ] 在 README / Release 说明中更新下载链接（如需要）。
+- [ ] 在项目公告渠道发布更新说明（如有）。
+
+---
+
+## 4. Hotfix 发布
+
+- [ ] 从最新稳定 tag 切出：`git switch -c hotfix/0.1.1 v0.1.0`。
+- [ ] 只包含修复本身，不夹带新功能。
+- [ ] 版本号改为 `0.1.1`，`CHANGELOG.md` 增加 `[0.1.1] - YYYY-MM-DD`。
+- [ ] `docs/release-notes/v0.1.1.md` 已写，说明修复内容与影响范围。
+- [ ] 完成第 1.4 节冒烟测试。
+- [ ] 通过 PR 合入 `main`（Squash 或 Merge commit），再从 `main` 打 `v0.1.1` tag。
+- [ ] Release 不是 Pre-release。
+- [ ] 如有 `release/x.y` 分支，已 cherry-pick 修复。
+- [ ] 用上一版本测试自动更新。
+
+---
+
+## 5. 失败与回滚检查
+
+- [ ] 如果构建失败：不发布、不移动或删除已推送的 tag；修复后递增 patch 版本重新发版。
+- [ ] 如果签名失败：不发布正式版；检查 Secret 与私钥口令后重跑。
+- [ ] 如果 Release 资产缺失：在同一 tag 上重新上传前，确认 `latest.json` 与 `.sig` 匹配。
+- [ ] 如果发布后出现 P0 问题：立即发新 patch，不删除旧 tag。
+- [ ] 如果需要阻断自动更新：把有问题的 Release 标记为 Pre-release 或撤下资产，再发修复版。
+
+---
+
+## 6. 发布记录模板
+
+```markdown
+## vX.Y.Z（YYYY-MM-DD）
+
+- 通道：Stable
+- 负责人：@
+- 里程碑：vX.Y.Z
+- 主要变更：
+  - feat: ...
+  - fix: ...
+- 已知问题：
+  - ...
+- 验证：
+  - [x] Windows 10/11 干净环境启动
+  - [x] 从 vX.Y.(Z-1) 自动更新
+  - [x] SHA256 校验
+- Release 链接：https://github.com/weng5040/Pudding/releases/tag/vX.Y.Z
+```

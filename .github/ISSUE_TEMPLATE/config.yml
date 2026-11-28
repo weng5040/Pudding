@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 下载最新版本
+    url: https://github.com/weng5040/Pudding/releases
+    about: 先确认你使用的是最新正式版；Beta 与 Dev build 请只在测试时使用。
+  - name: 使用说明与常见问题
+    url: https://github.com/weng5040/Pudding#readme
+    about: 安装、配置目录、构建方式等问题请先看 README。

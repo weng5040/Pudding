@@ -1,0 +1,42 @@
+# Changelog
+
+本项目的主要变更记录在此文件中。
+
+格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
+
+## [Unreleased]
+
+### Added
+
+- （待填写：下一个版本的变更）
+
+### Changed
+
+- （待填写）
+
+### Fixed
+
+- （待填写）
+
+## [0.0.1] - 2026-11-28
+
+### Added
+
+- 首个测试版：从 KeyCat 1.1.3 迁移并改名为 Pudding。
+- 桌面猫核心互动：趴在键盘前跟随打字伸爪、追鼠标、摸头呼噜、休息提醒。
+- 单文件绿色版分发：下载 `Pudding.exe` 即可运行，配置保存在 `%APPDATA%\com.weng5040.pudding\`。
+- 单文件自动更新：minisign 验签，批处理自替换后重启。
+- 发布资产：`Pudding.exe`、`Pudding.exe.sig`、`latest.json`、`SHA256SUMS`。
+
+### Changed
+
+- 当前只构建和发布 Windows 版；`mac/` 与 `linux/` 源码保留，但不进入 CI。
+- 项目名称、图标、安装钩子与目录结构按 Pudding 重新整理。
+
+### Notes
+
+- 许可证：GPL-3.0。
+- 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
+
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.1
