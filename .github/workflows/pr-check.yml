@@ -41,7 +41,7 @@ jobs:
           const version = pkg && pkg.version;
           if (!version) {
             errors.push('win/package.json is missing version');
-          } else if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+          } else if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
             errors.push(`win/package.json version "${version}" is not valid SemVer`);
           }
 

@@ -11,13 +11,13 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 版本号 | `vX.Y.Z-beta.N` / `vX.Y.Z` |
-| 发布类型 | Beta / Stable / Hotfix |
+| 版本号 | `vX.Y.Z-beta.N` / `vX.Y.Z` / `vX.Y.Z+test.N` |
+| 发布类型 | Beta / Stable / Hotfix / 更新测试 |
 | 发布日期 | YYYY-MM-DD |
 | 发布负责人 | @ |
 | 对应里程碑 | `vX.Y.Z` |
 | 关联 PR / Issue | # |
-| 来源分支 | `beta`（Beta）/ `main`（Stable、Hotfix） |
+| 来源分支 | `beta`（Beta）/ `main`（Stable、Hotfix、更新测试） |
 
 ---
 
@@ -187,6 +187,16 @@ git push origin v0.1.0
 - [ ] 按 2.1–2.4 发一个 `v0.1.1-beta.N` 验证，或确认修复足够小后直接按 3.1–3.4 走 `beta → main` 紧急发布。
 - [ ] 正式版从 `main` 打 `v0.1.1` tag，Release 不是 Pre-release。
 - [ ] 用上一版本测试自动更新。
+
+---
+
+## 4A. 更新链路测试版本（临时）
+
+- [ ] 仅在需要验证自动更新下载、替换、重启时使用，不夹带无关注释。
+- [ ] `win/package.json` 与 tag 使用 `X.Y.Z+test.N`，例如 `0.0.6+test.1`；不要写成 `0.0.6p1`（不符合 SemVer）。
+- [ ] 从 `beta` 合入 `main`，打 tag 后 Release 仍标记 Latest，供旧版本读取 `latest.json`。
+- [ ] 测试完成后下一正式版本递增 patch；不要删除或复用测试 tag。
+- [ ] 记录旧版本、下载结果、替换结果和重启后的版本号。
 
 ---
 

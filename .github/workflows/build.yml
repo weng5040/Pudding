@@ -12,6 +12,7 @@ name: Build
 # - workflow_dispatch：手动构建一次 Windows，产物从 run 页面下载。
 # - vX.Y.Z-beta.N tag：构建 Windows 并发布 Pre-release，tag 必须落在 beta 分支。
 # - vX.Y.Z tag：构建 Windows 并发布正式 Release，tag 必须落在 main 分支。
+# - vX.Y.Z+test.N tag：更新链路测试 Release，tag 必须落在 main 分支；不改变正式版本排序。
 #
 # 只产出单文件 Pudding.exe：前端资源已 embed 进二进制，没有安装包。自动更新由程序自己
 # 下载新版 exe，退出后由批处理脚本替换自身（见 win/src/main.rs 的 stage_portable_update）。
@@ -75,8 +76,8 @@ jobs:
                 exit 1
               fi
             else
-              if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-                echo "stable tag must look like vX.Y.Z, got $tag" >&2
+              if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$ ]]; then
+                echo "stable tag must look like vX.Y.Z or vX.Y.Z+test.N, got $tag" >&2
                 exit 1
               fi
               if ! git merge-base --is-ancestor "$tag_commit" refs/remotes/origin/main; then
