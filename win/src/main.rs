@@ -1400,8 +1400,9 @@ fn open_settings(app: &AppHandle) {
     let built = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("settings.html".into()))
         .title("Pudding 设置")
         .inner_size(555.0, 1111.0)
-        .resizable(false)
+        .resizable(true)
         .maximizable(false)
+        .visible(false)
         .center()
         .additional_browser_args(BROWSER_ARGS)
         .initialization_script(BRIDGE)
@@ -1411,9 +1412,35 @@ fn open_settings(app: &AppHandle) {
             }
         })
         .build();
-    if let Err(error) = built {
-        log(&format!("settings window failed: {error}"));
+    match built {
+        Ok(window) => {
+            // The settings page is a fixed-width, vertically resizable panel. Tauri's
+            // `inner_size` above is in logical pixels, which becomes 694 px wide at 125%
+            // scaling; use physical pixels here so the client area is 555 px on every DPI.
+            let _ = window.set_size(tauri::PhysicalSize::new(555, 1111));
+            let _ = window.set_min_size(Some(tauri::PhysicalSize::new(555, 480)));
+            let _ = window.set_max_size(Some(tauri::PhysicalSize::new(555, 10000)));
+            let _ = window.set_resizable(true);
+            let _ = window.center();
+            let _ = window.show();
+            let _ = window.set_focus();
+            hide_on_close(window);
+        }
+        Err(error) => log(&format!("settings window failed: {error}")),
     }
+}
+
+/// Closing an auxiliary window only hides it, so reopening it never creates a second WebView2
+/// against the same data folder. Re-creating that webview was what froze the cat after the
+/// settings window had been closed and opened again.
+fn hide_on_close(window: WebviewWindow) {
+    let closing = window.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = closing.hide();
+        }
+    });
 }
 
 fn push_custom_state(app: &AppHandle, tab: Option<&str>) {
