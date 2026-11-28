@@ -438,12 +438,14 @@ scope 建议：`web`、`win`、`mac`、`linux`、`site`、`tools`、`ci`、`docs
 | Beta | `v0.1.0-beta.1` | `beta` | GitHub Pre-release，供测试；不进入 `releases/latest` |
 | Stable | `v0.1.0` | `main` | 正式 Release，生成 `latest.json` 并标记 Latest |
 | Hotfix | `v0.1.1` | `main` | 从上一稳定版修复；仍走 beta→main 发布 PR |
+| 更新测试 | `v0.1.0+test.1` | `main` | 临时 Release，仅用于验证自动更新链路；SemVer 排序与 `v0.1.0` 相同，不改变正式版本顺序 |
 
 规则：
 
 - tag 一旦推送就不移动、不删除、不复用。
 - Beta 序号从 1 递增：`beta.1`、`beta.2`；不要用无序号 `beta`。
 - 预发布版本排序：`beta.1 < beta.2 < 正式版`。
+- `+test.N` 只用于更新链路测试：`win/package.json` 与 tag 必须同时写成 `X.Y.Z+test.N`，发布后仍标记 Latest；测试完成后下一正式版本递增 patch，不要复用测试 tag。
 - Beta tag 必须打在 `beta` 的提交上；Stable / Hotfix tag 必须打在 `main` 的提交上。
 - Beta Release 必须勾选 **Pre-release**；`build.yml` 会自动加 `--prerelease`。
 

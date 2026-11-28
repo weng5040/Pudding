@@ -1053,9 +1053,9 @@ fn toggle(app: &AppHandle, text: &str, key: &str, on: bool) -> tauri::Result<Ite
 }
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let (s, hook_ready, page_failed) = {
+    let (s, hook_ready, page_failed, update) = {
         let h = host(app);
-        (h.settings(), h.hook_ready, h.page_failed)
+        (h.settings(), h.hook_ready, h.page_failed, h.update.clone())
     };
     // Same structure and wording as the current KeyCat tray: a short right-click menu,
     // while appearance, habits and system switches live in the settings window.
@@ -1070,8 +1070,17 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         action(app, "visibility", if visible { "隐藏" } else { "显示" })?,
         action(app, "home", "回到右下角")?,
         separator(app)?,
-        note(app, &format!("Pudding v{}", app.package_info().version.to_string()))?,
     ];
+    match update {
+        UpdateState::Ready(version) => items.push(action(app, "update:install", &format!("重启并更新到 v{version}"))?),
+        UpdateState::Downloading(version, percent) => items.push(note(app, &format!("正在下载 v{version}… {percent}%"))?),
+        UpdateState::Checking => items.push(note(app, "正在检查更新…")?),
+        UpdateState::Failed => items.push(action(app, "update:check", "检查更新失败，点击重试")?),
+        UpdateState::Manual => items.push(action(app, "releases", "手动下载测试版…")?),
+        UpdateState::Current => items.push(note(app, "已是最新版本")?),
+        UpdateState::Idle => {}
+    }
+    items.push(note(app, &format!("Pudding v{}", app.package_info().version.to_string()))?);
     if !DEV && !hook_ready {
         items.push(note(app, "键盘监听未启动（详见 log.txt）")?);
     }
