@@ -1390,6 +1390,8 @@ fn refresh_settings_window(app: &AppHandle) {
     push_settings_state(app);
 }
 
+// PUDDING-FORK[F005] 设置窗口固定 555px 宽、仅高度可调；关闭只隐藏，避免重开时重复创建
+// WebView2 导致猫咪和输入监控卡死。
 fn open_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(SETTINGS) {
         let _ = window.show();
@@ -1747,6 +1749,8 @@ async fn check_for_updates(app: AppHandle, manual: bool) -> bool {
     }
 }
 
+// PUDDING-FORK[F002] KeyCat 使用 NSIS 安装包和安装式更新；Pudding 是 Windows 单文件绿色版，
+// 这里改为下载新 exe、退出后由批处理脚本替换自身并重启。
 /// Replaces this exe with the downloaded one. Windows locks a running executable, so a small
 /// batch script waits for this process to exit, swaps the file, and starts the new build.
 fn install_update(app: &AppHandle) {

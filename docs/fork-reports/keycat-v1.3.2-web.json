@@ -1,0 +1,79 @@
+{
+  "format": "pudding-fork-snapshot/1",
+  "generatedAt": "2026-11-28T14:56:49.700Z",
+  "root": "web-readable",
+  "files": {
+    "custom.html": {
+      "size": 22340,
+      "sha256": "6a0691d797f4d1ec7b419564aada60e0a2ecf5612945b264172a0ff4fdfeb6a1"
+    },
+    "feed.html": {
+      "size": 64814,
+      "sha256": "d469610695710038ea729dd2147a62bbaf2b9b205b40fc80a048924eb7ec971d"
+    },
+    "index.html": {
+      "size": 876,
+      "sha256": "cbad1c92426720e3b209cae04e4c1a8dea8d37c71934b0a4eda4abefecb42e76"
+    },
+    "js/behavior.js": {
+      "size": 102068,
+      "sha256": "7854854c9d60716fcea00e29e9eb1c0cec3bf2d81c2a36ce3046419a663884f7"
+    },
+    "js/boards.js": {
+      "size": 16819,
+      "sha256": "de9b61012393338ff3e0bf7afc72fb986d388f0fde7945dddb2480f5ad4cac7a"
+    },
+    "js/cat.js": {
+      "size": 67676,
+      "sha256": "8200035bbfdec08f8f5e71b6cf699a33a8b84cad2dcccf9a376665144a03eb69"
+    },
+    "js/coats.js": {
+      "size": 4045,
+      "sha256": "7faa5eb832265e79314bf9cdf4ce8e484c255a52518e5d8e937ffe38bfc7223b"
+    },
+    "js/core.js": {
+      "size": 22988,
+      "sha256": "96666a4ad089350d6e2a953eade767bc549c53a7ad70f49025e4a6c8f2065e0d"
+    },
+    "js/custom.js": {
+      "size": 10600,
+      "sha256": "f36938966230faabb7e38f583d78058217cb231d7eb92af560700764c39be301"
+    },
+    "js/fur.js": {
+      "size": 11161,
+      "sha256": "981dc5907b2f66f218a4759b6ee954f77ef8216ab8c75705b0a5358e30712cba"
+    },
+    "js/gif.js": {
+      "size": 7056,
+      "sha256": "c31c6527b8808f13a3c8208a1c2c1fabd3c3b7fedcebe94f41ae0af21414db96"
+    },
+    "js/keyboard.js": {
+      "size": 27881,
+      "sha256": "1e872bf8379d7f778995fa413a29f057da35fa05f71da1dd87b3fe8edc0d3d45"
+    },
+    "js/life.js": {
+      "size": 5196,
+      "sha256": "b524f954695b70193efbbd500b128cafe9dac54ec870a1fe6502c7ea3d03cf3e"
+    },
+    "js/sound.js": {
+      "size": 11911,
+      "sha256": "7d7ca94e3d6f1b7da730c81112750c907d0735041b7db3d86ec72e91611fbb38"
+    },
+    "js/tuning.js": {
+      "size": 6085,
+      "sha256": "08f27d242ca9beebe5682c9d418b4b24905e9a9163b886b624bcc70f74c5e786"
+    },
+    "settings.html": {
+      "size": 33030,
+      "sha256": "99799ca24e35150b34b01f6b726cfcb51b23e1e175b678612939c161478d27c9"
+    },
+    "stats.html": {
+      "size": 12236,
+      "sha256": "e14333321a87f84fccde3134c8ea969e66398cad02560c373ff9304c75377d97"
+    },
+    "three.min.js": {
+      "size": 603451,
+      "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2"
+    }
+  }
+}

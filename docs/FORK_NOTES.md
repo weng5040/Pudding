@@ -1,0 +1,71 @@
+# Pudding × KeyCat 差异台账
+
+这份台账记录 Pudding 相对上游 KeyCat 的主动修改、精简和新增。目标不是记录每个提交，而是让 KeyCat 发新版本时，能快速判断：哪些功能已经移植、哪些是 Pudding 自己的改动、哪些被有意删掉。
+
+## 1. 当前对照基线
+
+| 项目 | 值 |
+|---|---|
+| 上游基线 | KeyCat `v1.3.2`（从发布包恢复的源码，放在仓库外，例如 `D:\KeyCat\v1.3.2`） |
+| 上次核对日期 | 2026-11-28 |
+| Pudding 版本 | `v0.0.5-beta.1` |
+| 对照方式 | `tools/fork-sync/compare.mjs` 按文件做哈希对比，生成 `docs/fork-reports/keycat-vX.Y.Z.md` |
+
+上游 `ElloboDK/KeyCat` 公开仓库目前只保留站点文件，不提供完整应用源码。新版本源码需要从官方发布包恢复，或使用你本地保留的恢复目录；恢复目录只作对照，不进入 Pudding 构建。
+
+## 2. 标记规范
+
+- 每个稳定的差异点分配一个 `Fxxx` 编号，编号一旦分配就不再复用。
+- 代码中的本地修改，尽量在改动处附近加标记：
+
+```rust
+// PUDDING-FORK[F005] 固定 555px 宽、仅高度可调；关闭只隐藏，避免重开时重复创建 WebView2。
+```
+
+```html
+<!-- PUDDING-FORK[F006] 原版 KeyCat 的赞赏码已移除，改为项目主页链接。 -->
+```
+
+```yaml
+# PUDDING-FORK[F001] 仅构建/发布 Windows 单文件版。
+```
+
+- 删除的功能没有代码位置可标记，只在第 3 节台账登记；如果上游以后重新加入同名功能，先查台账再决定是否移植。
+- 标记说明「这里和上游不同」以及为什么不同，不替代正常代码注释。
+- 新增、修改、删除功能时，同时更新本台账，并在 PR 描述里写对应的 `Fxxx`。
+
+## 3. 差异台账
+
+| ID | 类型 | 功能 / 差异 | 上游来源 | Pudding 位置 | 状态 | 说明 |
+|---|---|---|---|---|---|---|
+| F001 | 精简 | 只构建、发布 Windows 单文件版；macOS / Linux 仅保留源码接口 | KeyCat `v1.3.2` 三平台发布 | `.github/workflows/build.yml`、`README.md`、`CONTRIBUTING.md` | 生效中 | Pudding 的产品和发布范围；mac/linux 不进入 CI、不发布 |
+| F002 | 改造 | 单文件绿色版 + 批处理自替换更新 | KeyCat 使用 NSIS 安装包 + `tauri-plugin-updater` | `win/src/main.rs`、`win/tauri.conf.json` | 生效中 | 没有安装器，Pudding 下载新 exe 后退出，由 `apply-update.cmd` 替换自身并重启 |
+| F003 | 改造 | 品牌、应用标识、仓库链接改为 Pudding / weng5040 | KeyCat `v1.3.2` | `win/tauri.conf.json`、`web/*`、`site/*`、`README.md` | 生效中 | `com.weng5040.pudding`、`%APPDATA%\com.weng5040.pudding\`、页面标题与文案 |
+| F004 | 新增 | beta 集成分支 + main 稳定分支 + `Main PR Guard` | Pudding 本地流程 | `.github/workflows/build.yml`、`.github/workflows/main-pr-guard.yml`、`CONTRIBUTING.md`、`docs/PROJECT_MANAGEMENT.md` | 生效中 | 功能/修复先合 `beta`，beta 测试通过后再走 `beta -> main` 发布 |
+| F005 | 修复 / 改造 | 设置窗口固定 555px 宽、仅高度可调；关闭只隐藏 | KeyCat 默认 555×1111（逻辑像素） | `win/src/main.rs` 的 `open_settings`、`hide_on_close` | 生效中 | 125% DPI 下 555 逻辑像素会变成约 694px，改用 `PhysicalSize` 固定物理像素；重开复用同一个 WebView2 |
+| F006 | 精简 | 投喂页删除微信赞赏码，只保留项目主页链接 | KeyCat `v1.3.2` 的 `feed.html` | `web/feed.html` | 生效中 | 页面不接支付、不上传任何内容 |
+| F007 | 待处理 | 下载页仍是三平台旧文案，Windows 链接写成 `Pudding-Windows-Setup.exe`，实际资产是 `Pudding.exe` | Pudding 自身 `v0.0.5-beta.1` | `site/index.html` | 待处理 | 后续把下载页收敛为 Windows 单平台，并修正资产名 |
+| F008 | 新增 | 项目管理手册、发布检查清单、PR 模板 | Pudding 本地流程 | `docs/PROJECT_MANAGEMENT.md`、`docs/RELEASE_CHECKLIST.md`、`.github/pull_request_template.md` | 生效中 | 单人维护的轻量流程 |
+| F009 | 新增 | Fork 差异台账与上游对比工具 | Pudding 本地流程 | `docs/FORK_NOTES.md`、`docs/UPSTREAM_SYNC.md`、`tools/fork-sync/compare.mjs` | 生效中 | 每次 KeyCat 发新版后按本文档第 4 节流程核对 |
+
+## 4. 上游功能清单（v1.3.2 基线）
+
+| 功能 | 上游 v1.3.2 | Pudding 当前 | 备注 |
+|---|---|---|---|
+| 桌面猫动画、键盘跟随、鼠标互动 | 有 | 已移植 | `web/cat.js`、`web/behavior.js` 等 |
+| 五页设置窗口（外观 / 桌面 / 习性 / 提醒 / 系统） | 有 | 已移植 | 见 F005 的窗口尺寸差异 |
+| 自定义猫 / 自定义键盘，各最多 8 个 | 有 | 已移植 | `custom.html`、`custom.js`、`boards.js` |
+| 投喂页 | 有 | 已移植 | 见 F006 的赞赏码精简 |
+| 今日小结、录制 3 秒 GIF | 有 | 已移植 | `stats.html`、`gif.js` |
+| 番茄钟、第二只猫 | 有 | 已移植 | `web/life.js`、`web/tuning.js` |
+| 三平台发布（Windows / macOS / Linux） | 有 | 仅 Windows | 见 F001 |
+| NSIS 安装器与安装式自动更新 | 有 | 单文件自替换 | 见 F002 |
+| KeyCat 品牌与 `com.ellobok.keycat` 标识 | 有 | 已替换为 Pudding | 见 F003 |
+
+## 5. 维护规则
+
+1. 每次准备和上游对齐前，先读 `docs/UPSTREAM_SYNC.md`，按里面的命令生成版本对比报告。
+2. 新功能先登记到本台账「待评估」，不要直接覆盖 Pudding 的本地改动。
+3. 决定移植后，在实现处加 `PUDDING-FORK[Fxxx]` 标记，并把状态改为「生效中」。
+4. 决定不移植的功能，也保留台账行，状态写「暂不移植」并写清原因，方便下一版本重新评估。
+5. 删除或替换上游功能时，先在本台账留一行，再改代码；不要只留下一个没有上下文的 diff。

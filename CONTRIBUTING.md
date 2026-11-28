@@ -36,6 +36,17 @@ git switch -c <分支名> upstream/beta
 
 mac 版第一次构建时会在 `signing/` 生成一张只属于你这台机器的证书，用来保持「输入监控」授权。它和正式发布用的证书不是一张，不要提交 `signing/`。本地的 mac 版和装在「应用程序」里的正式版共用设置（defaults 域 `com.weng5040.pudding`），调试时注意别把设置改乱。当前 mac/linux 只作为未来适配接口保留，不进入 CI、不发布。
 
+## 与上游 KeyCat 对齐
+
+Pudding 会持续对照 KeyCat 的新版本，但不直接跟随上游覆盖代码。凡是本地新增、修改或删除的功能：
+
+1. 先在 [docs/FORK_NOTES.md](docs/FORK_NOTES.md) 领一个 `Fxxx` 编号并登记。
+2. 代码里在改动处附近加 `PUDDING-FORK[Fxxx]` 标记（Rust/JS 用 `//`，HTML 用 `<!-- -->`，YAML/Markdown 用 `#`）。
+3. 删除的功能没有代码位置，只登记在台账里，写清上游原来怎么做、Pudding 为什么删。
+4. KeyCat 发新版本时，按 [docs/UPSTREAM_SYNC.md](docs/UPSTREAM_SYNC.md) 生成差异报告，再决定是否移植。
+
+没有 `Fxxx` 的本地改动会在下次对齐时被当成普通差异，容易被漏掉或误覆盖。
+
 ## 改代码时守住的约束
 
 - **隐私**：外壳只把「哪个键按下 / 抬起」传给页面，记忆只存次数和时长。不记录、不持久化、不外传具体按键。
