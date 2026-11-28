@@ -6,6 +6,24 @@
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-11-29
+
+### Changed
+
+- 设置窗口与自定义窗口统一为固定 555px 宽、高度可调；关闭只隐藏，重开时复用同一个 WebView2。
+- 更新 Pudding 项目图标、Windows / Linux 应用图标、托盘图标与下载页图标，并补充 1200×630 社交预览图。
+- 正式版继续使用 `tauri-plugin-updater` 检查稳定版更新。
+
+### Removed
+
+- 删除第二只猫、番茄钟、投喂罐罐、桌上杯子及全部相关开关、菜单入口和状态字段。
+
+### Fixed
+
+- 修复「捏一只猫…」和「定制键盘…」打开后白屏、关闭无响应的问题。
+- 修复自定义页取色、选色、花纹开关没有实时预览的问题；新建自定义猫或键盘后自动启用。
+- 修复设置页点击「检查更新」后没有状态提示的问题。
+
 ## [0.0.6-beta.2] - 2026-11-29
 
 ### Changed
@@ -100,7 +118,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.6-beta.2...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.6...HEAD
+[0.0.6]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6
 [0.0.6-beta.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6-beta.2
 [0.0.6-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6-beta.1
 [0.0.5-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.5-beta.1
