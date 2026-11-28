@@ -1362,8 +1362,12 @@ fn push_custom_state(app: &AppHandle, tab: Option<&str>) {
     let _ = window.eval(format!("window.initCustom && initCustom({state})"));
 }
 
+// PUDDING-FORK[F011] 自定义窗口与设置窗口一致：固定 555px 宽，只允许调整高度。
 fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
     if let Some(window) = app.get_webview_window(CUSTOM) {
+        let _ = window.set_min_size(Some(tauri::PhysicalSize::new(555, 480)));
+        let _ = window.set_max_size(Some(tauri::PhysicalSize::new(555, 10000)));
+        let _ = window.set_resizable(true);
         let _ = window.show();
         let _ = window.set_focus();
         if let Some(tab) = tab {
@@ -1374,7 +1378,7 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
     }
     let built = WebviewWindowBuilder::new(app, CUSTOM, WebviewUrl::App("custom.html".into()))
         .title("Pudding 自定义")
-        .inner_size(960.0, 720.0)
+        .inner_size(555.0, 1111.0)
         .resizable(true)
         .maximizable(false)
         .visible(false)
@@ -1387,9 +1391,14 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
                 PageLoadEvent::Finished => {
                     log("custom page loaded");
                     push_custom_state(window.app_handle(), tab);
+                    let _ = window.set_min_size(Some(tauri::PhysicalSize::new(555, 480)));
+                    let _ = window.set_max_size(Some(tauri::PhysicalSize::new(555, 10000)));
+                    let _ = window.set_resizable(true);
                     // Show only after the page has painted its first frame. Showing the hidden
                     // WebView2 as soon as build() returns can leave it white until a resize.
                     let _ = window.show();
+                    let _ = window.set_size(tauri::PhysicalSize::new(555, 1111));
+                    let _ = window.center();
                     let _ = window.set_focus();
                 }
             }
