@@ -169,8 +169,8 @@ const LOOK_SCHEMA = [
   ['coat', '毛色', [['black', '黑猫'], ['tuxedo', '奶牛'], ['orange', '橘猫'], ['grey', '灰猫'], ['white', '白猫'],
     ['calico', '三花'], ['siamese', '暹罗'], ['ragdoll', '布偶'], ['devon', '德文卷'], ['silver', '银渐层'], ['lihua', '狸花']]],
   ['pattern', '花纹', [['auto', '随毛色'], ['tabby', '条纹'], ['solid', '纯色']]],
-  ['eye', '眼睛', [['auto', '随毛色'], ['gold', '金色'], ['green', '绿色'], ['blue', '蓝色'], ['amber', '琥珀'], ['copper', '铜色'], ['odd', '异瞳']]],
-  ['shine', '眼神光', [['none', '无'], ['classic', '经典'], ['sparkle', '闪烁']]],
+  ['eyeColor', '眼睛', [['auto', '随毛色'], ['gold', '金色'], ['green', '绿色'], ['blue', '蓝色'], ['amber', '琥珀'], ['copper', '铜色'], ['odd', '异瞳']]],
+  ['eyeShine', '眼神光', [['none', '无'], ['classic', '经典'], ['sparkle', '闪烁']]],
   ['collar', '项圈', [['none', '不戴'], ['red', '红色'], ['blue', '蓝色'], ['pink', '粉色'], ['green', '绿色']]],
   ['gloves', '手套', [['auto', '随毛色'], ['white', '白色'], ['black', '黑色'], ['pink', '粉色']]],
   ['blush', '腮红', 'toggle'],
@@ -239,8 +239,11 @@ for (const it of SOUND_SCHEMA) addSettingRow(document.getElementById('sound'), i
 // Called by the app once the window is up, with the values the cat is running with.
 window.initSettings = current => {
   settings = { ...current };
+  // 设置页用的是存储键名，猫窗口的 options 用简写，两个名字对不上时在这里换。
+  const alias = { eyeColor: 'eye', eyeShine: 'shine' };
   for (const el of document.querySelectorAll('[data-key]')) {
-    const value = settings[el.dataset.key];
+    const key = el.dataset.key;
+    const value = settings[alias[key] || key];
     if (value === undefined || value === null) continue;
     if (el.type === 'checkbox') el.checked = !!value;
     else if (el.type === 'range') {
