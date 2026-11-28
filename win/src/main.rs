@@ -1583,13 +1583,12 @@ async fn check_for_updates(app: AppHandle, manual: bool) -> bool {
         return true;
     }
     {
-        let mut h = host(&app);
+        let h = host(&app);
         if matches!(h.update, UpdateState::Checking | UpdateState::Downloading(..) | UpdateState::Ready(_)) {
             return true;
         }
-        h.update = UpdateState::Checking;
     }
-    refresh_menu(&app);
+    set_update(&app, UpdateState::Checking);
     let failed = if manual { UpdateState::Failed } else { UpdateState::Idle };
     let found = match app.updater_builder().timeout(UPDATE_CHECK_TIMEOUT).build() {
         Ok(updater) => updater.check().await,
