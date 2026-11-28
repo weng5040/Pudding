@@ -1,6 +1,6 @@
 {
   "name": "pudding-win",
-  "version": "0.0.5-beta.1",
+  "version": "0.0.6-beta.1",
   "private": true,
   "scripts": {
     "start": "tauri dev",

@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.0.6-beta.1] - 2026-11-29
+
 ### Added
 
 - 新增 `docs/FORK_NOTES.md`：记录 Pudding 相对上游 KeyCat 的修改、精简和新增，统一使用 `PUDDING-FORK[Fxxx]` 标记。
@@ -90,7 +92,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.5-beta.1...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.6-beta.1...HEAD
+[0.0.6-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6-beta.1
 [0.0.5-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.5-beta.1
 [0.0.4]: https://github.com/weng5040/Pudding/releases/tag/v0.0.4
 [0.0.3]: https://github.com/weng5040/Pudding/releases/tag/v0.0.3
