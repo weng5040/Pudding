@@ -3,166 +3,677 @@
 <head>
 <meta charset="utf-8">
 <style>
-  :root { --bg: #f7f2e4; --card: #fffdf7; --text: #2a2722; --muted: #8a8274; --line: #e6dfcd; --accent: #e08a3c; }
+  :root { --bg: #f7f2e4; --card: #fffdf7; --text: #2a2722; --muted: #8a8274; --line: #e6dfcd; --accent: #e08a3c; --on: #fffdf7; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #23211d; --card: #2d2a25; --text: #eee8da; --muted: #a59d8d; --line: #3d3932; --accent: #f0a35a; }
+    :root { --bg: #23211d; --card: #2d2a25; --text: #eee8da; --muted: #a59d8d; --line: #3d3932; --accent: #f0a35a; --on: #23211d; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 18px 20px 20px; background: var(--bg); color: var(--text);
-    font: 13px -apple-system, "PingFang SC", sans-serif; -webkit-user-select: none; }
-  h2 { font-size: 13px; font-weight: 600; margin: 18px 4px 8px; color: var(--muted); }
-  h2:first-of-type { margin-top: 0; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 14px; }
-  .row { padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .row:last-child { border-bottom: 0; }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .value { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; min-width: 64px; text-align: right; }
-  .hint { color: var(--muted); font-size: 12px; margin-top: 3px; }
-  input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; margin: 14px 0 6px; border-radius: 2px;
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+    font: 13px -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; -webkit-user-select: none; user-select: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  nav { display: flex; gap: 4px; padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+  nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0 6px;
+    border: 2px solid transparent; border-radius: 12px; background: none; color: var(--muted); font-size: 12px; }
+  nav button b { font-size: 20px; line-height: 1; font-weight: normal; }
+  nav button.on { border-color: var(--text); background: var(--card); color: var(--text); font-weight: 600; }
+  main { flex: 1; overflow-y: auto; padding: 2px 18px 22px; }
+  section { display: none; }
+  section.on { display: block; }
+  h2 { font-size: 12px; font-weight: 600; margin: 16px 4px 7px; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 2px 14px; }
+  .row { padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .row.last { border-bottom: 0; }
+  [hidden] { display: none !important; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+  .head label { font-weight: 500; }
+  .value { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; text-align: right; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 5px; line-height: 1.45; }
+  .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 2px; padding-top: 10px; }
+  .swatches button { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 0;
+    border: 0; background: none; color: var(--muted); font-size: 11px; }
+  .swatches i { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); font-style: normal; font-size: 18px; color: var(--muted); }
+  .swatches button.on { color: var(--text); font-weight: 600; }
+  .swatches button.on i { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18), 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+  .swatches .add i { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--line); }
+  .swatches span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seg { display: grid; gap: 6px; padding-top: 9px; }
+  .seg button { min-width: 0; padding: 7px 4px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); white-space: nowrap; }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on); font-weight: 600; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2); }
+  .switch { position: relative; flex: none; width: 38px; height: 22px; }
+  .switch input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 100%; margin: 0;
+    border-radius: 11px; background: var(--line); cursor: pointer; transition: background 0.15s; }
+  .switch input:checked { background: var(--accent); }
+  .switch input:disabled { cursor: default; opacity: 0.5; }
+  .switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); pointer-events: none; transition: transform 0.15s; }
+  .switch input:checked + span { transform: translateX(16px); }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; margin: 14px 0 6px; border-radius: 2px;
     background: var(--line); outline: none; }
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
     background: var(--accent); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--accent); cursor: pointer; }
-  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
-  .row.off { opacity: 0.45; }
-  .bar { display: flex; gap: 8px; margin-top: 16px; }
-  button { flex: 1; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--card);
-    color: var(--text); font: inherit; cursor: pointer; }
-  button:active { background: var(--line); }
-  button.reset { flex: 0 0 auto; color: var(--muted); }
-  .bar.tests { flex-wrap: wrap; }
-  .bar.tests button { flex: 1 0 28%; }
-  .presets { display: flex; gap: 6px; padding: 10px 0 4px; }
+  /* The default's place on the track, under the thumb's centre at that value. */
+  .track { position: relative; }
+  .track i { position: absolute; top: 11px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px;
+    background: var(--muted); opacity: 0.55; pointer-events: none; }
+  .reset { border: 0; background: none; padding: 0 2px; color: var(--muted); font-size: 15px; line-height: 1; }
+  .head .reset { margin-left: auto; margin-right: -6px; }
+  .more { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none;
+    color: var(--muted); font-size: 12px; text-align: left; }
+  .link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; font-size: inherit; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 11px 0; }
+  .actions.tests button { flex: 1 0 28%; }
+  .btn { padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); white-space: nowrap; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on); font-weight: 600; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .btn:active:not(:disabled), .seg button:active { filter: brightness(0.94); }
+  .presets { display: flex; gap: 6px; padding-top: 11px; }
   .presets button { flex: 1; padding: 6px 4px; }
-  .presets button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  #presetHint { min-height: 16px; padding-bottom: 8px; }
+  #presetHint { min-height: 16px; padding-bottom: 10px; }
 </style>
 </head>
 <body>
-<h2>性格</h2>
-<div class="card">
-  <div class="presets" id="presets"></div>
-  <div class="hint" id="presetHint"></div>
-</div>
-<div id="form"></div>
-<h2>试试看</h2>
-<div class="bar tests">
-  <button data-test="annoy">生气</button>
-  <button data-test="curious">好奇</button>
-  <button data-test="push">推杯子</button>
-  <button data-test="board">霸占键盘</button>
-  <button data-test="yawn">打哈欠</button>
-  <button data-test="knead">呼噜踩奶</button>
-  <button data-test="nag">提醒休息</button>
-</div>
-<div class="bar">
-  <button class="reset" id="reset">全部恢复默认</button>
-</div>
+<nav id="tabs"></nav>
+<main id="main"></main>
 <script src="tuning.js"></script>
+<script src="coats.js"></script>
+<script>const K = {};</script>
+<script src="sound.js"></script>
 <script>
 'use strict';
+// The 设置 window. Everything the cat menu used to set, plus the behaviour settings of web/tuning.js.
+// The app calls showSettings(state) when the page loads and again whenever a setting changes, from
+// here or elsewhere; the page sends each change back on the `settings` channel:
+// { set: { key, value } }, { scale }, { run: action }, and { tune }, { preset }, { test }.
 const send = msg => window.webkit?.messageHandlers?.settings?.postMessage(msg);
-const values = { ...TUNING };
-const inputs = {};
-const fmt = (it, v) => it.fmt ? it.fmt(v) : (it.step < 1 ? Number(v).toFixed(1) : String(v)) + ' ' + it.unit;
+// What the app last sent. A change shows here at once and comes back with the next showSettings.
+let S = { values: {}, tune: {}, cats: [], boards: [], host: {} };
+let tune = { ...TUNING };
+// Each control's way of showing the current state.
+const updates = [];
+function update() {
+  for (const f of updates) f();
+  // Rows hidden for this coat or this app leave no line under the last one shown.
+  for (const r of document.querySelectorAll('.row')) {
+    let next = r.nextElementSibling;
+    while (next && next.hidden) next = next.nextElementSibling;
+    r.classList.toggle('last', !next);
+  }
+}
+const same = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-6);
+const color = (c, fallback = '#cccccc') => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : fallback;
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
 
-function render() {
-  const form = document.getElementById('form');
-  for (const g of TUNING_SCHEMA) {
-    const h = document.createElement('h2');
-    h.textContent = g.group;
-    const card = document.createElement('div');
-    card.className = 'card';
-    for (const it of g.items) {
-      const row = document.createElement('div');
-      row.className = 'row';
-      row.dataset.group = g.group;
-      const head = document.createElement('div');
-      head.className = 'head';
-      const label = document.createElement('label');
-      label.textContent = it.label;
-      head.append(label);
-      let input;
-      if (it.type === 'toggle') {
-        input = document.createElement('input');
-        input.type = 'checkbox';
-        input.addEventListener('change', () => set(it, input.checked));
-        head.append(input);
-        row.append(head);
-      } else {
-        const value = document.createElement('span');
-        value.className = 'value';
-        head.append(value);
-        input = document.createElement('input');
-        input.type = 'range';
-        Object.assign(input, { min: it.min, max: it.max, step: it.step });
-        input.addEventListener('input', () => set(it, Number(input.value)));
-        input.show = v => { value.textContent = fmt(it, v); };
-        row.append(head, input);
-      }
-      if (it.hint) {
-        const hint = document.createElement('div');
-        hint.className = 'hint';
-        hint.textContent = it.hint;
-        row.append(hint);
-      }
-      inputs[it.key] = { it, input, row };
-      card.append(row);
-    }
-    form.append(h, card);
+function set(key, value) {
+  S.values[key] = value;
+  update();
+  send({ set: { key, value } });
+}
+// MARK: Building blocks
+
+function card(section, title) {
+  if (title) section.append(el('h2', null, title));
+  const c = el('div', 'card');
+  section.append(c);
+  return c;
+}
+
+// A row with its label; `when` hides it unless it applies, so nothing shows that would do nothing.
+let ids = 0;
+function row(c, label, { hint, when } = {}) {
+  const r = el('div', 'row');
+  r.head = el('div', 'head');
+  r.label = el('label', null, label);
+  r.label.id = 'l' + ++ids;
+  r.head.append(r.label);
+  r.append(r.head);
+  if (hint) r.hint = el('div', 'hint', hint);
+  c.append(r);
+  if (when) updates.push(() => { r.hidden = !when(); });
+  return r;
+}
+// The hint goes under whatever the row holds.
+const done = r => { if (r.hint) r.append(r.hint); return r; };
+// The row's label names `input`, or the group of buttons `box`.
+function named(r, input, box) {
+  if (input) {
+    input.id = 'c' + ids;
+    r.label.htmlFor = input.id;
+  }
+  if (box) {
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-labelledby', r.label.id);
   }
 }
 
-function show() {
-  for (const { it, input } of Object.values(inputs)) {
-    if (it.type === 'toggle') input.checked = values[it.key];
-    else { input.value = values[it.key]; input.show(values[it.key]); }
-  }
-  // A switched-off group greys out its sliders.
-  for (const g of TUNING_SCHEMA.filter(g => g.switch)) {
-    for (const { it, row } of Object.values(inputs)) {
-      if (row.dataset.group === g.group && it.key !== g.switch) row.classList.toggle('off', !values[g.switch]);
+// One choice of a few: [label, value, dot colour], `cols` to a line.
+function seg(r, options, get, pick, cols = options.length) {
+  const box = el('div', 'seg');
+  box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  const buttons = options.map(([label, value, dot]) => {
+    const b = el('button');
+    if (dot) {
+      const d = el('span', 'dot');
+      d.style.background = dot;
+      b.append(d);
     }
-  }
-  // Late night greys out with its own toggle.
-  inputs.nightAt.row.classList.toggle('off', !values.nightOn);
-  // The personality whose values match exactly lights up.
-  const current = TUNING_PRESETS.find(p => Object.keys(TUNING).every(k => values[k] === (k in p.values ? p.values[k] : TUNING[k])));
-  for (const b of presetButtons) b.classList.toggle('on', b.preset === current);
-  document.getElementById('presetHint').textContent = current ? current.hint || '每项都是默认值。' : '已按你的喜好调过。';
-}
-
-// Picking a personality replaces every value: its own, and the defaults for the rest.
-const presetButtons = TUNING_PRESETS.map(p => {
-  const b = document.createElement('button');
-  b.textContent = p.name;
-  b.preset = p;
-  b.addEventListener('click', () => {
-    Object.assign(values, TUNING, p.values);
-    show();
-    // One message, so the app replaces the saved values in one go.
-    send({ preset: p.values });
+    b.append(label);
+    b.addEventListener('click', () => pick(value));
+    box.append(b);
+    return [b, value];
   });
-  document.getElementById('presets').append(b);
-  return b;
-});
-
-function set(it, v) {
-  values[it.key] = v;
-  show();
-  send({ tune: { [it.key]: v } });
+  r.append(box);
+  named(r, null, box);
+  updates.push(() => {
+    const v = get();
+    for (const [b, value] of buttons) pressed(b, same(v, value));
+  });
+  return done(r);
+}
+const pressed = (b, on) => {
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on);
+};
+function toggle(r, get, flip, { disabled } = {}) {
+  const sw = el('span', 'switch');
+  const input = el('input');
+  input.type = 'checkbox';
+  named(r, input);
+  sw.append(input, el('span'));
+  input.addEventListener('change', () => flip(input.checked));
+  r.head.append(sw);
+  updates.push(() => {
+    input.checked = !!get();
+    input.disabled = !!disabled?.();
+  });
+  return done(r);
 }
 
-// Called by the app with the values that differ from the defaults.
-window.initTune = saved => { Object.assign(values, TUNING, saved); show(); };
+// While the thumb is held the slider keeps its own value, so a refresh cannot pull it back. With a
+// default `def` the track marks it, and a ↺ by the value puts it back through `reset` once changed.
+function slider(r, { min, max, step, def, reset }, get, fmt, change, end) {
+  const value = el('span', 'value');
+  const back = el('button', 'reset', '↺');
+  back.hidden = true;
+  if (def != null) {
+    back.title = `恢复默认（${fmt(def)}）`;
+    back.setAttribute('aria-label', back.title);
+    back.addEventListener('click', reset);
+    r.head.append(back);
+  }
+  r.head.append(value);
+  const input = el('input');
+  input.type = 'range';
+  Object.assign(input, { min, max, step });
+  named(r, input);
+  const track = el('div', 'track');
+  track.append(input);
+  const tick = el('i');
+  if (def != null) {
+    tick.style.left = `calc(8px + (100% - 16px) * ${(def - min) / (max - min)})`;
+    track.append(tick);
+  }
+  // At the default the thumb sits on the mark, which would show through it.
+  const shown = () => {
+    value.textContent = fmt(Number(input.value));
+    back.hidden = tick.hidden = def == null || same(Number(input.value), def);
+  };
+  let held = false;
+  input.addEventListener('pointerdown', () => { held = true; });
+  input.addEventListener('input', () => {
+    shown();
+    change(Number(input.value));
+  });
+  input.addEventListener('change', () => {
+    held = false;
+    end?.(Number(input.value));
+  });
+  r.append(track);
+  updates.push(() => {
+    if (!held) input.value = get();
+    shown();
+  });
+  return done(r);
+}
 
-render();
-show();
-document.getElementById('reset').addEventListener('click', () => {
-  Object.assign(values, TUNING);
-  show();
-  send({ reset: true });
-});
-for (const b of document.querySelectorAll('[data-test]')) b.addEventListener('click', () => send({ test: b.dataset.test }));
+// Round colour swatches from `list()` ({ name, value, paint }), and a last one that opens an editor.
+function swatches(r, list, get, pick, add) {
+  const box = el('div', 'swatches');
+  r.append(box);
+  let shown = '';
+  updates.push(() => {
+    const items = list();
+    const key = JSON.stringify(items);
+    if (key !== shown) {
+      shown = key;
+      box.replaceChildren();
+      for (const it of items) {
+        const b = el('button');
+        const dot = el('i');
+        dot.style.background = it.paint;
+        b.append(dot, el('span', null, it.name));
+        b.title = it.name;
+        b.setAttribute('aria-label', it.name);
+        b.value = it.value;
+        b.addEventListener('click', () => pick(it.value));
+        box.append(b);
+      }
+      const b = el('button', 'add');
+      b.append(el('i', null, '＋'), el('span', null, add.label));
+      b.addEventListener('click', add.run);
+      box.append(b);
+    }
+    const v = get();
+    for (const b of box.children) if (b.value) pressed(b, b.value === v);
+  });
+  named(r, null, box);
+  return done(r);
+}
+
+function actions(c, list, cls = '') {
+  const box = el('div', 'actions ' + cls);
+  for (const [label, run, opts = {}] of list) {
+    const b = el('button', 'btn' + (opts.primary ? ' primary' : ''), label);
+    b.addEventListener('click', run);
+    box.append(b);
+  }
+  c.append(box);
+  return box;
+}
+// Buttons that have the cat act it out now, shown while `when` holds.
+function demos(c, list, when) {
+  const box = actions(c, list.map(([label, name]) => [label, () => send({ test: name })]), 'tests');
+  if (when) updates.push(() => { box.hidden = !when(); });
+  return box;
+}
+
+// A button in a row's head whose label follows the state: `look()` gives [label, enabled, primary].
+function stateButton(r, look, run) {
+  const b = el('button', 'btn');
+  b.addEventListener('click', run);
+  r.head.append(b);
+  updates.push(() => {
+    const [label, enabled = true, primary = false] = look();
+    b.textContent = label;
+    b.disabled = !enabled;
+    b.classList.toggle('primary', primary);
+  });
+  return done(r);
+}
+// MARK: Swatches
+
+const COAT_NAMES = [['黑猫', 'black'], ['奶牛猫', 'tuxedo'], ['橘猫', 'orange'], ['蓝灰猫', 'grey'], ['白猫', 'white'],
+  ['三花猫', 'calico'], ['暹罗猫', 'siamese'], ['布偶猫', 'ragdoll'], ['德文卷毛', 'devon'], ['银虎斑', 'silver'], ['狸花猫', 'lihua']];
+// Coats with colourpoints (dark face, ears, legs and tail), which get the soft-points choice.
+const POINTS = new Set(['siamese', 'ragdoll']);
+// A coat in a circle: its patches, its points round the rim or its stripes.
+function coatPaint(id) {
+  const c = COATS[id];
+  if (c.calico) return `conic-gradient(${c.fur} 0 50%, ${c.patchA} 0 75%, ${c.patchB} 0)`;
+  if (c.points) return `radial-gradient(circle, ${c.fur} 0 48%, ${c.point} 0)`;
+  if (c.tuxedo) return `linear-gradient(135deg, ${c.fur} 50%, ${c.light} 0)`;
+  if (c.striped) return `repeating-linear-gradient(135deg, ${c.fur} 0 5px, ${c.tabby} 0 8px)`;
+  return c.fur;
+}
+const coatList = () => [
+  ...COAT_NAMES.map(([name, value]) => ({ name, value, paint: coatPaint(value) })),
+  ...S.cats.map(c => ({ name: c.name || '我的猫', value: 'custom:' + c.id, paint: color(c.colors?.fur) })),
+];
+const hasPoints = coat => POINTS.has(coat) || S.cats.some(c => 'custom:' + c.id === coat && c.marks?.points === true);
+
+// Each keyboard as its letter keys inside its case: THEMES in web/keyboard.js, then K.boardThemes in
+// web/boards.js. Both need three.js, so the colours are copied here.
+const BOARDS = [['奶白', 'cream', '#f8f7ef', '#252523'], ['黑灰', 'dark', '#4a4a46', '#1b1b1a'], ['樱粉', 'pink', '#fdeef2', '#6b3f4e'],
+  ['薄荷', 'mint', '#eef8f2', '#2f4a40'], ['猫爪', 'paw', '#f8cfd7', '#b98b6e'], ['草莓牛奶', 'strawberry', '#f9d3dc', '#f19bb0'],
+  ['海盐小鱼', 'fish', '#5aa9d6', '#2f5d8a'], ['抹茶团子', 'matcha', '#b9d39a', '#4f6b3a']];
+const boardPaint = (keys, base) => `radial-gradient(circle, ${keys} 0 52%, ${base} 0)`;
+const boardList = () => [
+  ...BOARDS.map(([name, value, keys, base]) => ({ name, value, paint: boardPaint(keys, base) })),
+  ...S.boards.map(b => ({ name: b.name || '我的键盘', value: 'custom:' + b.id,
+    paint: boardPaint(color(b.colors?.letter, '#f8f7ef'), color(b.colors?.case, '#252523')) })),
+];
+
+// MARK: Tabs
+
+const TABS = [['look', '🐱', '外观'], ['desk', '⌨️', '桌面'], ['habit', '😺', '习性'], ['remind', '⏰', '提醒'],
+  ['system', '⚙️', '系统']];
+const pages = {};
+document.getElementById('tabs').setAttribute('role', 'tablist');
+for (const [id, icon, label] of TABS) {
+  const b = el('button');
+  b.id = 'tab-' + id;
+  b.setAttribute('role', 'tab');
+  b.setAttribute('aria-controls', id);
+  b.append(el('b', null, icon), label);
+  b.addEventListener('click', () => showTab(id));
+  document.getElementById('tabs').append(b);
+  pages[id] = el('section');
+  pages[id].id = id;
+  pages[id].setAttribute('role', 'tabpanel');
+  pages[id].setAttribute('aria-labelledby', b.id);
+  document.getElementById('main').append(pages[id]);
+}
+function showTab(id) {
+  if (!pages[id]) id = 'look';
+  for (const [tab] of TABS) {
+    const b = document.getElementById('tab-' + tab);
+    b.classList.toggle('on', tab === id);
+    b.setAttribute('aria-selected', tab === id);
+    pages[tab].classList.toggle('on', tab === id);
+  }
+  document.getElementById('main').scrollTop = 0;
+  try { localStorage.setItem('settingsTab', id); } catch {}
+}
+const v = () => S.values;
+const flag = key => [() => v()[key], on => set(key, on)];
+
+// MARK: 外观
+
+{
+  const p = pages.look;
+  let c = card(p, '毛色与花纹');
+  swatches(row(c, '毛色'), coatList, () => v().coat, coat => set('coat', coat),
+    { label: '捏一只', run: () => send({ run: 'custom' }) });
+  // Only coats whose stripes would show get the choice; black and white stay plain.
+  seg(row(c, '花纹', { when: () => v().coat === 'orange' || v().coat === 'grey' }), [['纯色', 'solid'], ['虎斑条纹', 'tabby']],
+    () => v().pattern === 'tabby' || (v().pattern === 'auto' && v().coat === 'orange') ? 'tabby' : 'solid', x => set('pattern', x));
+  // The second cat shares the look, so its coat counts too.
+  toggle(row(c, '重点色柔和渐变', { hint: '脸、耳朵、腿和尾巴的深色慢慢过渡，而不是一条清楚的边。',
+    when: () => hasPoints(v().coat) || (v().secondCat && hasPoints(v().coat2)) }), ...flag('softPoints'));
+
+  // Only its coat differs from the first cat's, so it lives here; the rest shows once it is there.
+  c = card(p, '第二只猫');
+  const two = () => v().secondCat;
+  toggle(row(c, '陪着它', { hint: '再来一只猫，在主猫旁边。它和主猫的外观一样，只是毛色可以不同。' }), ...flag('secondCat'));
+  swatches(row(c, '它的毛色', { when: two }), coatList, () => v().coat2, coat => set('coat2', coat),
+    { label: '捏一只', run: () => send({ run: 'custom' }) });
+  seg(row(c, '怎么相处', { when: two, hint: '一起玩：各有键盘鼠标，会互相打闹。分工：一只打字，一只管鼠标。' }),
+    [['一起玩', 'play'], ['分工', 'split']], () => v().pairMode, x => set('pairMode', x));
+
+  c = card(p, '五官');
+  seg(row(c, '眼睛颜色'), [['跟随毛色', 'auto'], ['金色', 'gold', EYES.gold], ['绿色', 'green', EYES.green], ['蓝色', 'blue', EYES.blue],
+    ['琥珀色', 'amber', EYES.amber], ['鸳鸯眼', 'odd', `linear-gradient(90deg, ${EYES.blue} 50%, ${EYES.gold} 0)`]],
+    () => v().eyeColor, x => set('eyeColor', x), 3);
+  seg(row(c, '眼睛高光'), [['无', 'none'], ['经典', 'classic'], ['闪亮', 'sparkle']], () => v().eyeShine, x => set('eyeShine', x));
+  seg(row(c, '手套颜色'), [['跟随毛色', 'auto'], ['白色', 'white', '#f7f6f0'], ['黑色', 'black', '#1d1d1c'], ['粉色', 'pink', '#f7c9d3']],
+    () => v().gloves, x => set('gloves', x));
+  // Colours as in COLLARS in web/cat.js.
+  seg(row(c, '项圈'), [['无', 'none'], ['红色', 'red', '#d9483b'], ['蓝色', 'blue', '#4f8fd8'], ['粉色', 'pink', '#ee8fb4'], ['绿色', 'green', '#5fae6a']],
+    () => v().collar, x => set('collar', x));
+  toggle(row(c, '腮红'), ...flag('blush'));
+  toggle(row(c, '胡须'), ...flag('whiskers'));
+
+  c = card(p, '风格');
+  // Off is the flat 2D sticker look; on adds soft volume shading.
+  toggle(row(c, '立体效果（3D）', { hint: '关掉是平面贴纸的样子。' }), () => v().style === '3d', on => set('style', on ? '3d' : '2d'));
+  toggle(row(c, '节日装扮', { hint: '过节戴帽子或围巾，冬天毛更蓬。' }), ...flag('festival'));
+
+  c = card(p, '拍照');
+  stateButton(row(c, '拍一张动图', { hint: '录下猫接下来 3 秒的样子，存成 GIF 放进「图片/Pudding」。' }),
+    () => ['录 3 秒'], () => send({ run: 'record' }));
+}
+// MARK: 桌面
+
+const KEY_SOUNDS = [['关', 'off'], ['青轴', 'blue'], ['红轴', 'red'], ['打字机', 'typewriter'],
+  ['肉垫「噗」', 'paw'], ['泡泡「啵」', 'bubble'], ['音乐盒「叮」', 'musicbox']];
+// A few keys in the chosen sound, played here in the window.
+function preview() {
+  const kind = v().keySound;
+  if (!kind || kind === 'off') return;
+  K.sound.keys = kind;
+  K.sound.volume = v().volume ?? 0.6;
+  ['KeyK', 'KeyE', 'KeyY', 'Space'].forEach((code, i) => {
+    setTimeout(() => K.sound.key(code, true), i * 150);
+    setTimeout(() => K.sound.key(code, false), i * 150 + 80);
+  });
+}
+
+// MARK: 桌面
+
+{
+  const p = pages.desk;
+  let c = card(p, '键盘');
+  swatches(row(c, '键盘颜色'), boardList, () => v().keyboardColor, board => set('keyboardColor', board),
+    { label: '定制', run: () => send({ run: 'customBoard' }) });
+  toggle(row(c, '隐私模式', { hint: '键盘上不显示键名，录屏或共享屏幕时别人看不出你按了什么。Pudding 本来就不记录你按了哪些键。' }),
+    ...flag('privacy'));
+
+  c = card(p, '声音');
+  seg(row(c, '键盘音效', { hint: '你打字时出声，只有主猫有。只按键的种类挑声音，不记录按了什么。' }), KEY_SOUNDS,
+    () => v().keySound, x => {
+      set('keySound', x);
+      preview();
+    }, 4);
+  toggle(row(c, '呼噜声', { hint: '摸它呼噜的时候出声。' }), ...flag('sound'));
+  slider(row(c, '音量', { hint: '呼噜声和键盘音效一起调。' }), { min: 0, max: 100, step: 5, def: 60, reset: () => set('volume', 0.6) },
+    () => Math.round((v().volume ?? 0.6) * 100), x => `${x}%`, x => set('volume', x / 100), preview);
+
+  c = card(p, '桌上');
+  toggle(row(c, '鼠标线'), ...flag('mouseCable'));
+  toggle(row(c, '鼠标按猫的视角移动', { hint: '桌上的鼠标左右、前后都反过来动，和猫看到的一样。' }), ...flag('mouseMirror'));
+  toggle(row(c, '桌上的杯子', { hint: '它时不时会把杯子推下去。' }), ...flag('cup'));
+  demos(c, [['看它推杯子', 'push']], () => v().cup);
+
+  c = card(p, '窗口');
+  const scale = x => {
+    v().scale = x / 100;
+    send({ scale: x / 100 });
+  };
+  slider(row(c, '大小'), { min: 40, max: 160, step: 5, def: 90, reset: () => { scale(90); update(); } },
+    () => Math.round((v().scale ?? 0.9) * 100), x => `${x}%`, scale);
+  slider(row(c, '透明度', { hint: '越低越透，能看到猫后面的东西。' }), { min: 30, max: 100, step: 5, def: 100, reset: () => set('opacity', 1) },
+    () => Math.round((v().opacity ?? 1) * 100), x => x === 100 ? '不透明' : `${x}%`, x => set('opacity', x / 100));
+  stateButton(row(c, '位置'), () => ['回到右下角'], () => send({ run: 'home' }));
+  // Clicks then never reach the cat, so the hint says how to get back here on this app.
+  const through = toggle(row(c, '鼠标穿透', { hint: '点击直接落到下层窗口。' }), ...flag('clickThrough'));
+  updates.push(() => {
+    const icon = h().platform === 'mac' ? '点菜单栏里的猫' : '点托盘图标';
+    through.hint.textContent = `点击直接落到下层窗口，猫不再接住鼠标。要关掉它，${icon}打开菜单，或者再打开一次 Pudding 回到这个窗口。`;
+  });
+}
+// MARK: 反应（web/tuning.js）
+
+// The saved values a personality has just replaced, while they can still come back.
+let undo = null;
+function setTune(key, x) {
+  tune[key] = x;
+  S.tune = { ...S.tune, [key]: x };
+  undo = null;
+  update();
+  send({ tune: { [key]: x } });
+}
+// All saved values at once: the app replaces what it has, so a key left out is back at its default.
+function replaceTune(values) {
+  S.tune = values;
+  tune = { ...TUNING, ...values };
+  update();
+  send({ preset: values });
+}
+function resetTune(key) {
+  const { [key]: _, ...rest } = S.tune;
+  undo = null;
+  replaceTune(rest);
+}
+const fmt = (it, x) => it.fmt ? it.fmt(x) : (it.step < 1 ? Number(x).toFixed(1) : String(x)) + ' ' + it.unit;
+const group = name => TUNING_SCHEMA.find(g => g.group === name);
+
+// Which groups have their 细调 open, kept for next time.
+let opened = {};
+try { opened = JSON.parse(localStorage.getItem('settingsOpen')) || {}; } catch {}
+
+// A group of TUNING_SCHEMA in its own card, or added to `c`, with buttons that act it out. While
+// the group's switch is off only the switch shows; `advanced` items wait under 细调 until opened.
+function tuneGroup(p, g, { c = card(p, g.group), acts } = {}) {
+  const on = () => !g.switch || tune[g.switch];
+  const open = () => on() && !!opened[g.group];
+  for (const it of g.items) {
+    const when = it.key === g.switch ? undefined
+      : it.key === 'nightAt' ? () => tune.nightOn
+      : it.advanced ? open : g.switch ? on : undefined;
+    const r = row(c, it.label, { hint: it.hint, when });
+    if (it.type === 'toggle') toggle(r, () => tune[it.key], x => setTune(it.key, x));
+    else slider(r, { ...it, reset: () => resetTune(it.key) }, () => tune[it.key], x => fmt(it, x), x => setTune(it.key, x));
+  }
+  const more = g.items.filter(it => it.advanced);
+  if (more.length) {
+    // A row of its own, so the line under the row above stays.
+    const b = el('button', 'row more');
+    b.addEventListener('click', () => {
+      opened[g.group] = !opened[g.group];
+      try { localStorage.setItem('settingsOpen', JSON.stringify(opened)); } catch {}
+      update();
+    });
+    c.append(b);
+    // What is folded away still says when it has been changed.
+    updates.push(() => {
+      const changed = more.filter(it => !same(tune[it.key], it.def)).length;
+      b.hidden = !on();
+      b.textContent = open() ? '收起细调 ▴' : `细调 ${more.length} 项${changed ? ` · 改过 ${changed} 项` : ''} ▾`;
+      b.setAttribute('aria-expanded', open());
+    });
+  }
+  if (acts) demos(c, acts, on);
+  return c;
+}
+
+{
+  const p = pages.habit;
+  let c = card(p, '性格');
+  const box = el('div', 'seg presets');
+  const hint = el('div', 'hint');
+  hint.id = 'presetHint';
+  const said = el('span');
+  const back = el('button', 'link', '撤销');
+  hint.append(said, back);
+  c.append(box, hint);
+  // The personality whose values match exactly, if any.
+  const presetOf = t => TUNING_PRESETS.find(pr => Object.keys(TUNING).every(k => same(t[k], k in pr.values ? pr.values[k] : TUNING[k])));
+  // Picking a personality replaces every value: its own, and the defaults for the rest. Values the
+  // user set by hand can come back until the next change.
+  const buttons = TUNING_PRESETS.map(preset => {
+    const b = el('button', null, preset.name);
+    b.addEventListener('click', () => {
+      const before = presetOf(tune) ? null : S.tune;
+      replaceTune(preset.values);
+      undo = before;
+      update();
+    });
+    box.append(b);
+    return [b, preset];
+  });
+  back.addEventListener('click', () => {
+    const values = undo;
+    undo = null;
+    replaceTune(values);
+  });
+  updates.push(() => {
+    const current = presetOf(tune);
+    for (const [b, preset] of buttons) pressed(b, preset === current);
+    said.textContent = undo && current ? `换成了「${current.name}」，你之前调的值被替换了。`
+      : current ? current.hint || '每项都是默认值。' : '已按你的喜好调过。';
+    back.hidden = !(undo && current);
+  });
+
+  c = card(p, '作息');
+  seg(row(c, '多久睡着', { hint: '这么久没有键盘和鼠标动静，它就睡着。' }),
+    [['30 秒', 30], ['1 分钟', 60], ['3 分钟', 180], ['10 分钟', 600], ['不睡', 0]], () => v().sleepAfter, x => set('sleepAfter', x));
+  tuneGroup(p, group('睡觉'), { c, acts: [['看它霸占键盘', 'board']] });
+  tuneGroup(p, group('不耐烦（尾巴捶桌）'), { acts: [['看它生气', 'annoy']] });
+  tuneGroup(p, group('好奇（快速移动鼠标）'), { acts: [['看它好奇', 'curious']] });
+  tuneGroup(p, group('亲近'), { acts: [['看它呼噜踩奶', 'knead']] });
+}
+
+// MARK: 提醒
+
+{
+  const p = pages.remind;
+  const c = card(p, '番茄钟');
+  stateButton(row(c, '番茄钟', { hint: '专注时猫安静陪着，不做小动作；到点它会提醒你休息。' }),
+    () => v().pomodoro ? ['结束番茄钟'] : ['开始番茄钟', true, true], () => send({ run: 'pomodoro' }));
+  tuneGroup(p, group('番茄钟'), { c });
+  tuneGroup(p, group('照顾你'), { acts: [['看它提醒休息', 'nag'], ['看它打哈欠', 'yawn']] });
+}
+
+// MARK: 系统
+
+const h = () => S.host;
+// The update check, as the app reports it.
+function updateLook() {
+  const u = h().update || {};
+  switch (u.state) {
+    case 'ready': return [`重启并更新到 v${u.version}`, true, true];
+    case 'downloading': return [u.percent != null ? `正在下载 ${u.percent}%` : '正在下载更新…', false];
+    case 'checking': return ['正在检查…', false];
+    case 'current': return ['已是最新版本', false];
+    case 'failed': return ['检查失败，重试'];
+    case 'off': return [u.note || '不自动更新', false];
+    default: return ['检查更新'];
+  }
+}
+
+{
+  const p = pages.system;
+  // Every app starts at login; only Windows has the administrator mode.
+  let c = card(p, '启动和权限');
+  const title = c.previousSibling;
+  const login = toggle(row(c, '开机自启', { when: () => 'autostart' in h(), hint: '登录后自动打开 Pudding。' }),
+    () => h().autostart, () => send({ run: 'autostart' }), { disabled: () => h().autostart == null });
+  const admin = toggle(row(c, '以管理员身份运行', { when: () => 'admin' in h(),
+    hint: '游戏和以管理员身份运行的窗口里也有按键反馈。打开时会弹出授权。' }),
+    () => h().admin, () => send({ run: 'admin' }), { disabled: () => h().admin == null });
+  // In a development build, or on the mac outside Applications, neither works; the hint says so.
+  const loginHint = login.hint.textContent, adminHint = admin.hint.textContent;
+  updates.push(() => {
+    title.hidden = c.hidden = !['autostart', 'admin', 'keyboardAllowed'].some(k => k in h());
+    login.hint.textContent = h().autostart !== null ? loginHint
+      : h().platform === 'mac' ? '不在「应用程序」文件夹里时不可用。' : '开发模式下不可用。';
+    admin.hint.textContent = h().admin === null ? '开发模式下不可用。' : adminHint;
+  });
+  // The mac needs 输入监控 to see keys pressed in other apps.
+  const access = row(c, '输入监控', { when: () => 'keyboardAllowed' in h(),
+    hint: '没有这个权限，猫看不到你在别的 App 里打字。授权后要重新打开 Pudding。' });
+  const state = el('span', 'value');
+  access.head.append(state);
+  const ask = actions(access, [['开启「输入监控」权限…', () => send({ run: 'privacyAccess' })], ['授权后重新启动', () => send({ run: 'relaunch' })]]);
+  done(access);
+  updates.push(() => {
+    state.textContent = h().keyboardAllowed ? '已授权' : '未授权';
+    ask.hidden = !!h().keyboardAllowed;
+  });
+
+  c = card(p, '关于');
+  const about = row(c, 'Pudding');
+  updates.push(() => { about.head.firstChild.textContent = h().version ? `Pudding v${h().version}` : 'Pudding'; });
+  stateButton(about, updateLook, () => send({ run: h().update?.state === 'ready' ? 'install' : 'update' }));
+  const notes = el('div', 'hint');
+  notes.style.whiteSpace = 'pre-line';
+  about.append(notes);
+  // Problems the app found, such as a keyboard hook that did not start.
+  updates.push(() => { notes.textContent = (h().notes || []).join('\n'); notes.hidden = !h().notes?.length; });
+  actions(c, [['投喂罐罐…', () => send({ run: 'feed' })]]);
+}
+
+// Called by the app with the current settings (see the top of this script).
+window.showSettings = state => {
+  S = { values: {}, tune: {}, cats: [], boards: [], host: {}, ...state };
+  tune = { ...TUNING, ...S.tune };
+  update();
+};
+window.showTab = showTab;
+
+let first = 'look';
+try { first = localStorage.getItem('settingsTab') || first; } catch {}
+showTab(first);
+update();
 </script>
 </body>
 </html>

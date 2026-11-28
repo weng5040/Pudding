@@ -1,116 +1,196 @@
-// A small animated GIF encoder for 拍一张: one shared palette of up to 256 colours picked by
-// median cut, LZW-compressed frames, looping forever. Frames are RGBA ImageData-like arrays,
-// already composed over an opaque background.
 'use strict';
-(() => {
-  // Colours are binned at 5 bits per channel to build the palette.
-  const binOf = (r, g, b) => (r >> 3) << 10 | (g >> 3) << 5 | (b >> 3);
 
-  function palette(frames) {
-    const counts = new Uint32Array(32768);
-    for (const f of frames) for (let i = 0; i < f.length; i += 8) counts[binOf(f[i], f[i + 1], f[i + 2])]++;
-    const bins = [];
-    for (let i = 0; i < counts.length; i++) if (counts[i]) bins.push(i);
-    const ch = (bin, c) => (bin >> (10 - 5 * c)) & 31;
-    // Split the box with the widest weighted spread until there are 256 boxes (or no more to split).
-    let boxes = [bins];
-    while (boxes.length < 256) {
-      let best = -1, bestScore = 0, bestC = 0;
-      boxes.forEach((box, i) => {
-        if (box.length < 2) return;
-        for (let c = 0; c < 3; c++) {
-          let lo = 31, hi = 0, n = 0;
-          for (const b of box) { const v = ch(b, c); lo = Math.min(lo, v); hi = Math.max(hi, v); n += counts[b]; }
-          const score = (hi - lo) * Math.sqrt(n);
-          if (score > bestScore) { bestScore = score; best = i; bestC = c; }
+(() => {
+  const _0x3ec8a6 = (_0x2d4839, _0xcacc23, _0xfe6880) => _0x2d4839 >> 3 << 10 | _0xcacc23 >> 3 << 5 | _0xfe6880 >> 3;
+  function _0x10181a(_0x220679) {
+    const _0x4ed09e = new Uint32Array(32768);
+    for (const _0x1541ec of _0x220679) {
+      for (let _0x419920 = 0; _0x419920 < _0x1541ec.length; _0x419920 += 8) {
+        _0x4ed09e[_0x3ec8a6(_0x1541ec[_0x419920], _0x1541ec[_0x419920 + 1], _0x1541ec[_0x419920 + 2])]++;
+      }
+    }
+    const _0x5c672e = [];
+    for (let _0x49e820 = 0; _0x49e820 < _0x4ed09e.length; _0x49e820++) {
+      if (_0x4ed09e[_0x49e820]) {
+        _0x5c672e.push(_0x49e820);
+      }
+    }
+    const _0x53b9c7 = (_0x5d5e95, _0x1e7e0c) => _0x5d5e95 >> 10 - _0x1e7e0c * 5 & 31;
+    let _0x400d5a = [_0x5c672e];
+    while (_0x400d5a.length < 256) {
+      let _0x58b269 = -1;
+      let _0x4ddb19 = 0;
+      let _0x1d3f0a = 0;
+      _0x400d5a.forEach((_0x517090, _0x27af29) => {
+        if (_0x517090.length < 2) {
+          return;
+        }
+        for (let _0x4350df = 0; _0x4350df < 3; _0x4350df++) {
+          let _0x3c1d06 = 31;
+          let _0x239ea5 = 0;
+          let _0x1042b7 = 0;
+          for (const _0x5c54c9 of _0x517090) {
+            const _0x22904e = _0x53b9c7(_0x5c54c9, _0x4350df);
+            _0x3c1d06 = Math.min(_0x3c1d06, _0x22904e);
+            _0x239ea5 = Math.max(_0x239ea5, _0x22904e);
+            _0x1042b7 += _0x4ed09e[_0x5c54c9];
+          }
+          const _0x4faecf = (_0x239ea5 - _0x3c1d06) * Math.sqrt(_0x1042b7);
+          if (_0x4faecf > _0x4ddb19) {
+            _0x4ddb19 = _0x4faecf;
+            _0x58b269 = _0x27af29;
+            _0x1d3f0a = _0x4350df;
+          }
         }
       });
-      if (best < 0) break;
-      const box = boxes[best].sort((a, b) => ch(a, bestC) - ch(b, bestC));
-      let total = 0, half = 0, cut = 1;
-      for (const b of box) total += counts[b];
-      for (let i = 0; i < box.length - 1; i++) { half += counts[box[i]]; if (half >= total / 2) { cut = i + 1; break; } }
-      boxes.splice(best, 1, box.slice(0, cut), box.slice(cut));
+      if (_0x58b269 < 0) {
+        break;
+      }
+      const _0x1200be = _0x400d5a[_0x58b269].sort((_0x5d9083, _0x192fa1) => _0x53b9c7(_0x5d9083, _0x1d3f0a) - _0x53b9c7(_0x192fa1, _0x1d3f0a));
+      let _0x3a694d = 0;
+      let _0x465d0d = 0;
+      let _0x17d48f = 1;
+      for (const _0xfbffc6 of _0x1200be) {
+        _0x3a694d += _0x4ed09e[_0xfbffc6];
+      }
+      for (let _0x403392 = 0; _0x403392 < _0x1200be.length - 1; _0x403392++) {
+        _0x465d0d += _0x4ed09e[_0x1200be[_0x403392]];
+        if (_0x465d0d >= _0x3a694d / 2) {
+          _0x17d48f = _0x403392 + 1;
+          break;
+        }
+      }
+      _0x400d5a.splice(_0x58b269, 1, _0x1200be.slice(0, _0x17d48f), _0x1200be.slice(_0x17d48f));
     }
-    const colors = boxes.map(box => {
-      let r = 0, g = 0, b = 0, n = 0;
-      for (const bin of box) { const w = counts[bin]; r += ch(bin, 0) * w; g += ch(bin, 1) * w; b += ch(bin, 2) * w; n += w; }
-      return [r / n * 8.226, g / n * 8.226, b / n * 8.226].map(v => Math.min(255, Math.round(v)));
+    const _0x4ea48d = _0x400d5a.map(_0xda76e9 => {
+      let _0x4f820d = 0;
+      let _0x329470 = 0;
+      let _0x585316 = 0;
+      let _0x36c6f3 = 0;
+      for (const _0x12112a of _0xda76e9) {
+        const _0x51dfbc = _0x4ed09e[_0x12112a];
+        _0x4f820d += _0x53b9c7(_0x12112a, 0) * _0x51dfbc;
+        _0x329470 += _0x53b9c7(_0x12112a, 1) * _0x51dfbc;
+        _0x585316 += _0x53b9c7(_0x12112a, 2) * _0x51dfbc;
+        _0x36c6f3 += _0x51dfbc;
+      }
+      return [_0x4f820d / _0x36c6f3 * 8.226, _0x329470 / _0x36c6f3 * 8.226, _0x585316 / _0x36c6f3 * 8.226].map(_0x296418 => Math.min(255, Math.round(_0x296418)));
     });
-    while (colors.length < 256) colors.push([0, 0, 0]);
-    // Nearest palette entry per bin, filled in as bins turn up.
-    const lookup = new Int16Array(32768).fill(-1);
-    const nearest = bin => {
-      if (lookup[bin] >= 0) return lookup[bin];
-      const r = ch(bin, 0) * 8.226, g = ch(bin, 1) * 8.226, b = ch(bin, 2) * 8.226;
-      let best = 0, bestD = Infinity;
-      for (let i = 0; i < boxes.length; i++) {
-        const c = colors[i], d = (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2;
-        if (d < bestD) { bestD = d; best = i; }
+    while (_0x4ea48d.length < 256) {
+      _0x4ea48d.push([0, 0, 0]);
+    }
+    const _0x4a693a = new Int16Array(32768).fill(-1);
+    const _0x1221cb = _0x109cd1 => {
+      if (_0x4a693a[_0x109cd1] >= 0) {
+        return _0x4a693a[_0x109cd1];
       }
-      return (lookup[bin] = best);
+      const _0x44bbdf = _0x53b9c7(_0x109cd1, 0) * 8.226;
+      const _0x76e4f = _0x53b9c7(_0x109cd1, 1) * 8.226;
+      const _0x55a464 = _0x53b9c7(_0x109cd1, 2) * 8.226;
+      let _0x502506 = 0;
+      let _0x596015 = Infinity;
+      for (let _0x3aca0a = 0; _0x3aca0a < _0x400d5a.length; _0x3aca0a++) {
+        const _0x2bb5e4 = _0x4ea48d[_0x3aca0a];
+        const _0x2661f8 = (_0x2bb5e4[0] - _0x44bbdf) ** 2 + (_0x2bb5e4[1] - _0x76e4f) ** 2 + (_0x2bb5e4[2] - _0x55a464) ** 2;
+        if (_0x2661f8 < _0x596015) {
+          _0x596015 = _0x2661f8;
+          _0x502506 = _0x3aca0a;
+        }
+      }
+      return _0x4a693a[_0x109cd1] = _0x502506;
     };
-    return { colors, nearest };
+    return {
+      colors: _0x4ea48d,
+      nearest: _0x1221cb
+    };
   }
-
-  // Variable-width LZW as GIF wants it, packed into sub-blocks of up to 255 bytes.
-  function lzw(indices, out) {
-    const MIN = 8, CLEAR = 256, END = 257;
-    out.push(MIN);
-    const bytes = [];
-    let acc = 0, bits = 0, size = MIN + 1;
-    const emit = code => {
-      acc |= code << bits; bits += size;
-      while (bits >= 8) { bytes.push(acc & 255); acc >>>= 8; bits -= 8; }
+  function _0x3262f5(_0x222b02, _0x19efb1) {
+    const _0x547fe2 = 8;
+    const _0x592f99 = 256;
+    const _0x5c9cb0 = 257;
+    _0x19efb1.push(_0x547fe2);
+    const _0x35d0ce = [];
+    let _0x360fea = 0;
+    let _0x59b2e9 = 0;
+    let _0x47b785 = _0x547fe2 + 1;
+    const _0x31bda0 = _0x5e1513 => {
+      _0x360fea |= _0x5e1513 << _0x59b2e9;
+      _0x59b2e9 += _0x47b785;
+      while (_0x59b2e9 >= 8) {
+        _0x35d0ce.push(_0x360fea & 255);
+        _0x360fea >>>= 8;
+        _0x59b2e9 -= 8;
+      }
     };
-    let dict = new Map(), next = END + 1;
-    emit(CLEAR);
-    let prefix = indices[0];
-    for (let i = 1; i < indices.length; i++) {
-      const k = indices[i], key = prefix << 8 | k;
-      const hit = dict.get(key);
-      if (hit !== undefined) { prefix = hit; continue; }
-      emit(prefix);
-      if (next < 4096) {
-        dict.set(key, next++);
-        if (next > (1 << size) && size < 12) size++;
+    let _0x3d19a1 = new Map();
+    let _0x231302 = _0x5c9cb0 + 1;
+    _0x31bda0(_0x592f99);
+    let _0x21a9ba = _0x222b02[0];
+    for (let _0x33f4d2 = 1; _0x33f4d2 < _0x222b02.length; _0x33f4d2++) {
+      const _0x46ec3d = _0x222b02[_0x33f4d2];
+      const _0x5d465a = _0x21a9ba << 8 | _0x46ec3d;
+      const _0x5f4d6e = _0x3d19a1.get(_0x5d465a);
+      if (_0x5f4d6e !== undefined) {
+        _0x21a9ba = _0x5f4d6e;
+        continue;
+      }
+      _0x31bda0(_0x21a9ba);
+      if (_0x231302 < 4096) {
+        _0x3d19a1.set(_0x5d465a, _0x231302++);
+        if (_0x231302 > 1 << _0x47b785 && _0x47b785 < 12) {
+          _0x47b785++;
+        }
       } else {
-        emit(CLEAR);
-        dict = new Map(); next = END + 1; size = MIN + 1;
+        _0x31bda0(_0x592f99);
+        _0x3d19a1 = new Map();
+        _0x231302 = _0x5c9cb0 + 1;
+        _0x47b785 = _0x547fe2 + 1;
       }
-      prefix = k;
+      _0x21a9ba = _0x46ec3d;
     }
-    emit(prefix);
-    emit(END);
-    if (bits > 0) bytes.push(acc & 255);
-    for (let i = 0; i < bytes.length; i += 255) {
-      const chunk = bytes.slice(i, i + 255);
-      out.push(chunk.length, ...chunk);
+    _0x31bda0(_0x21a9ba);
+    _0x31bda0(_0x5c9cb0);
+    if (_0x59b2e9 > 0) {
+      _0x35d0ce.push(_0x360fea & 255);
     }
-    out.push(0);
+    for (let _0x35256c = 0; _0x35256c < _0x35d0ce.length; _0x35256c += 255) {
+      const _0x3977b6 = _0x35d0ce.slice(_0x35256c, _0x35256c + 255);
+      _0x19efb1.push(_0x3977b6.length, ..._0x3977b6);
+    }
+    _0x19efb1.push(0);
   }
-
   K.gif = {
-    // `frames`: RGBA byte arrays of w × h; `delay` in hundredths of a second per frame.
-    encode(frames, w, h, delay) {
-      const { colors, nearest } = palette(frames);
-      const out = [];
-      const word = v => out.push(v & 255, v >> 8);
-      out.push(...[...'GIF89a'].map(c => c.charCodeAt(0)));
-      word(w); word(h);
-      out.push(0xf7, 0, 0);
-      for (const c of colors) out.push(...c);
-      // Loop forever.
-      out.push(0x21, 0xff, 11, ...[...'NETSCAPE2.0'].map(c => c.charCodeAt(0)), 3, 1, 0, 0, 0);
-      for (const f of frames) {
-        out.push(0x21, 0xf9, 4, 0x04, delay & 255, delay >> 8, 0, 0);
-        out.push(0x2c); word(0); word(0); word(w); word(h); out.push(0);
-        const indices = new Uint8Array(w * h);
-        for (let i = 0, p = 0; p < indices.length; i += 4, p++) indices[p] = nearest(binOf(f[i], f[i + 1], f[i + 2]));
-        lzw(indices, out);
+    encode(_0x31ef85, _0x3a9a3e, _0xc8e8, _0x5762e5) {
+      const {
+        colors: _0x29ef97,
+        nearest: _0x598b9d
+      } = _0x10181a(_0x31ef85);
+      const _0x2a9d22 = [];
+      const _0x1a8d76 = _0x49c22b => _0x2a9d22.push(_0x49c22b & 255, _0x49c22b >> 8);
+      _0x2a9d22.push(...[..."GIF89a"].map(_0x4104c8 => _0x4104c8.charCodeAt(0)));
+      _0x1a8d76(_0x3a9a3e);
+      _0x1a8d76(_0xc8e8);
+      _0x2a9d22.push(247, 0, 0);
+      for (const _0x43a8d1 of _0x29ef97) {
+        _0x2a9d22.push(..._0x43a8d1);
       }
-      out.push(0x3b);
-      return new Uint8Array(out);
-    },
+      _0x2a9d22.push(33, 255, 11, ...[..."NETSCAPE2.0"].map(_0x1d978e => _0x1d978e.charCodeAt(0)), 3, 1, 0, 0, 0);
+      for (const _0x430ea7 of _0x31ef85) {
+        _0x2a9d22.push(33, 249, 4, 4, _0x5762e5 & 255, _0x5762e5 >> 8, 0, 0);
+        _0x2a9d22.push(44);
+        _0x1a8d76(0);
+        _0x1a8d76(0);
+        _0x1a8d76(_0x3a9a3e);
+        _0x1a8d76(_0xc8e8);
+        _0x2a9d22.push(0);
+        const _0x2b6f88 = new Uint8Array(_0x3a9a3e * _0xc8e8);
+        for (let _0x1f643e = 0, _0xfd6711 = 0; _0xfd6711 < _0x2b6f88.length; _0x1f643e += 4, _0xfd6711++) {
+          _0x2b6f88[_0xfd6711] = _0x598b9d(_0x3ec8a6(_0x430ea7[_0x1f643e], _0x430ea7[_0x1f643e + 1], _0x430ea7[_0x1f643e + 2]));
+        }
+        _0x3262f5(_0x2b6f88, _0x2a9d22);
+      }
+      _0x2a9d22.push(59);
+      return new Uint8Array(_0x2a9d22);
+    }
   };
 })();

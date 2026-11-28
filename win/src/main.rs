@@ -43,6 +43,8 @@ const PANEL: &str = "panel";
 const PANEL2: &str = "panel2";
 const SETTINGS: &str = "settings";
 const STATS: &str = "stats";
+const CUSTOM: &str = "custom";
+const FEED: &str = "feed";
 /// Every webview gets the same arguments, since they share one data folder: WebView2's own
 /// defaults, plus letting the purr (Web Audio) start without a click on the page.
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
@@ -52,13 +54,13 @@ const DEV: bool = cfg!(debug_assertions);
 const IDENTIFIER: &str = "com.weng5040.pudding";
 
 // The web scene talks to its host through `window.webkit.messageHandlers.<name>.postMessage`,
-// the WKWebView bridge the mac build uses. Recreate that shape on top of Tauri IPC so web/ stays
-// untouched. Right-clicks belong to the tray-style menu, not WebView2's own.
+// the WKWebView bridge the mac build uses. Recreate that shape on top of Tauri IPC so the frontend
+// can use the same message API on every host. Right-clicks belong to the tray-style menu, not WebView2's own.
 const BRIDGE: &str = r#"(() => {
   const handler = channel => ({
     postMessage: message => window.__TAURI_INTERNALS__.invoke('host_message', { channel, message }).catch(() => {}),
   });
-  window.webkit = { messageHandlers: { cat: handler('cat'), settings: handler('settings'), stats: handler('stats') } };
+  window.webkit = { messageHandlers: { cat: handler('cat'), settings: handler('settings'), stats: handler('stats'), custom: handler('custom') } };
   window.addEventListener('contextmenu', event => event.preventDefault());
 })();"#;
 
@@ -145,12 +147,17 @@ struct Settings {
     tune: Value,
     scale: f64,
     sound: bool,
+    key_sound: String,
+    volume: f64,
+    mouse_mirror: bool,
     festival: bool,
     cup: bool,
     second_cat: bool,
     /// "play": both cats have a keyboard and mouse; "split": the main cat types, the second works the mouse.
     pair_mode: String,
     coat2: String,
+    custom_cats: Vec<Value>,
+    custom_boards: Vec<Value>,
 }
 
 impl Host {
@@ -164,9 +171,16 @@ impl Host {
         };
         let number = |key: &str| self.store.get(key).and_then(Value::as_f64).filter(|v| v.is_finite());
         let coat = text("coat", "black");
+        let pattern = self
+            .store
+            .get(&format!("pattern.{coat}"))
+            .or_else(|| self.store.get("pattern"))
+            .and_then(Value::as_str)
+            .unwrap_or("auto")
+            .to_string();
         Settings {
             style: text("style", "2d"),
-            pattern: text(&format!("pattern.{coat}"), "auto"),
+            pattern,
             eye: text("eyeColor", "auto"),
             shine: text("eyeShine", "classic"),
             collar: text("collar", "none"),
@@ -184,11 +198,16 @@ impl Host {
             tune: self.store.get("tune").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({})),
             scale: self.scale(),
             sound: self.store.get("sound") == Some(&Value::Bool(true)),
+            key_sound: text("keySound", "off"),
+            volume: number("volume").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.6),
+            mouse_mirror: self.store.get("mouseMirror") == Some(&Value::Bool(true)),
             festival: self.store.get("festival") != Some(&Value::Bool(false)),
             cup: self.store.get("cup") != Some(&Value::Bool(false)),
             second_cat: self.store.get("secondCat") == Some(&Value::Bool(true)),
             pair_mode: text("pairMode", "play"),
             coat2: text("cat2.coat", "orange"),
+            custom_cats: self.store.get("customCats").and_then(Value::as_array).cloned().unwrap_or_default(),
+            custom_boards: self.store.get("customBoards").and_then(Value::as_array).cloned().unwrap_or_default(),
             coat,
         }
     }
@@ -273,6 +292,11 @@ fn js_to(app: &AppHandle, label: &str, script: &str) {
     }
 }
 
+fn custom_item(list: &[Value], value: &str) -> Option<Value> {
+    let id = value.strip_prefix("custom:")?;
+    list.iter().find(|item| item.get("id").and_then(Value::as_str) == Some(id)).cloned()
+}
+
 fn options(app: &AppHandle, label: &str) -> Value {
     let (s, pomodoro) = {
         let h = host(app);
@@ -284,10 +308,14 @@ fn options(app: &AppHandle, label: &str) -> Value {
         (true, true) => "keys",
         (true, false) => "mouse",
     };
+    let coat = if main { s.coat.as_str() } else { s.coat2.as_str() };
+    let custom_cat = custom_item(&s.custom_cats, coat);
+    let custom_board = custom_item(&s.custom_boards, &s.keyboard_color);
     json!({
         "style": s.style,
-        "coat": if main { &s.coat } else { &s.coat2 },
-        "pattern": if main { s.pattern.as_str() } else { "auto" },
+        "coat": if custom_cat.is_some() { "custom" } else { coat },
+        "custom": custom_cat,
+        "pattern": if main && !s.coat.starts_with("custom:") { s.pattern.as_str() } else { "auto" },
         "eye": s.eye,
         "shine": s.shine,
         "blush": s.blush,
@@ -296,12 +324,16 @@ fn options(app: &AppHandle, label: &str) -> Value {
         "softPoints": s.soft_points,
         "gloves": s.gloves,
         "cable": s.mouse_cable,
-        "board": s.keyboard_color,
+        "board": if custom_board.is_some() { "custom" } else { s.keyboard_color.as_str() },
+        "boardCustom": custom_board,
         "opacity": s.opacity,
         "privacy": s.privacy,
         "sleepAfter": if s.sleep_after > 0.0 { s.sleep_after } else { 1e9 },
         "tune": s.tune,
         "sound": s.sound,
+        "keySound": s.key_sound,
+        "volume": s.volume,
+        "mouseMirror": s.mouse_mirror,
         "festival": s.festival,
         "cup": s.cup,
         "pomodoro": main && pomodoro,
@@ -801,6 +833,7 @@ fn host_message(app: AppHandle, webview: Webview, channel: String, message: Valu
         }
         (SETTINGS, "settings") => on_settings_message(&app, &message),
         (STATS, "stats") => on_stats_message(&app, &message),
+        (CUSTOM, "custom") => on_custom_message(&app, &message),
         _ => {}
     }
 }
@@ -850,6 +883,31 @@ fn on_cat_message(app: &AppHandle, label: &'static str, message: &Value) {
 }
 
 fn on_settings_message(app: &AppHandle, body: &Value) {
+    if let Some(set) = body.get("set").and_then(Value::as_object) {
+        {
+            let mut h = host(app);
+            for (key, value) in set {
+                h.store.set(key, value.clone());
+            }
+        }
+        if let Some(second) = set.get("secondCat").and_then(Value::as_bool) {
+            set_second_cat(app, second);
+        }
+        if set.contains_key("privacy") || set.contains_key("clickThrough") {
+            update_click_targets(app);
+        }
+        push_options(app);
+        refresh_menu(app);
+        refresh_settings_window(app);
+    }
+    if let Some(scale) = body.get("scale").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+        apply_scale(app, scale, true);
+        push_options(app);
+        refresh_settings_window(app);
+    }
+    if let Some(action) = body.get("run").and_then(Value::as_str) {
+        run_settings_action(app, action);
+    }
     if let Some(tune) = body.get("tune").and_then(Value::as_object) {
         {
             let mut h = host(app);
@@ -873,6 +931,45 @@ fn on_settings_message(app: &AppHandle, body: &Value) {
     }
 }
 
+fn run_settings_action(app: &AppHandle, action: &str) {
+    match action {
+        "custom" => open_custom(app, None),
+        "customBoard" => open_custom(app, Some("board")),
+        "record" => js_to(app, PANEL, "cat.record(3)"),
+        "home" => {
+            {
+                let mut h = host(app);
+                for key in ["originX", "originY", "cat2.originX", "cat2.originY"] {
+                    h.store.remove(key);
+                }
+            }
+            let scale = host(app).settings().scale;
+            apply_scale(app, scale, false);
+        }
+        "pomodoro" => {
+            {
+                let mut h = host(app);
+                h.pomodoro = !h.pomodoro;
+            }
+            push_options(app);
+            refresh_menu(app);
+        }
+        "autostart" => {
+            let on = host(app).autostart == Mode::Off;
+            set_autostart(app, if on { autostart_mode(app) } else { Mode::Off });
+        }
+        "admin" => toggle_admin(app),
+        "privacyAccess" => {}
+        "relaunch" => app.restart(),
+        "update" | "update:check" => {
+            tauri::async_runtime::spawn(check_for_updates(app.clone(), true));
+        }
+        "install" | "update:install" => install_update(app),
+        "feed" => open_feed(app),
+        _ => log(&format!("unknown settings action: {action}")),
+    }
+}
+
 fn on_stats_message(app: &AppHandle, body: &Value) {
     if let Some(save) = body.get("save") {
         if let (Some(name), Some(data)) = (save.get("name").and_then(Value::as_str), save.get("base64").and_then(Value::as_str)) {
@@ -880,6 +977,73 @@ fn on_stats_message(app: &AppHandle, body: &Value) {
         }
     } else if body.get("refresh").is_some() {
         refresh_stats(app);
+    }
+}
+
+fn list_of(app: &AppHandle, key: &str) -> Vec<Value> {
+    host(app).store.get(key).and_then(Value::as_array).cloned().unwrap_or_default()
+}
+
+fn upsert_custom(app: &AppHandle, key: &str, item: &Value) {
+    let Some(id) = item.get("id").and_then(Value::as_str) else { return };
+    let mut list = list_of(app, key);
+    if let Some(slot) = list.iter_mut().find(|v| v.get("id").and_then(Value::as_str) == Some(id)) {
+        *slot = item.clone();
+    } else {
+        list.push(item.clone());
+    }
+    host(app).store.set(key, Value::Array(list));
+}
+
+fn on_custom_message(app: &AppHandle, body: &Value) {
+    if let Some(cat) = body.get("save").filter(|v| v.is_object()) {
+        upsert_custom(app, "customCats", cat);
+        push_custom_state(app, None);
+        refresh_settings_window(app);
+    }
+    if let Some(board) = body.get("saveBoard").filter(|v| v.is_object()) {
+        upsert_custom(app, "customBoards", board);
+        push_custom_state(app, None);
+        refresh_settings_window(app);
+    }
+    if let Some(id) = body.get("remove").and_then(Value::as_str) {
+        let mut list = list_of(app, "customCats");
+        list.retain(|v| v.get("id").and_then(Value::as_str) != Some(id));
+        host(app).store.set("customCats", Value::Array(list));
+        if host(app).settings().coat == format!("custom:{id}") {
+            host(app).store.set("coat", json!("black"));
+        }
+        push_custom_state(app, None);
+        push_options(app);
+        refresh_settings_window(app);
+    }
+    if let Some(id) = body.get("removeBoard").and_then(Value::as_str) {
+        let mut list = list_of(app, "customBoards");
+        list.retain(|v| v.get("id").and_then(Value::as_str) != Some(id));
+        host(app).store.set("customBoards", Value::Array(list));
+        if host(app).settings().keyboard_color == format!("custom:{id}") {
+            host(app).store.set("keyboardColor", json!("cream"));
+        }
+        push_custom_state(app, None);
+        push_options(app);
+        refresh_settings_window(app);
+    }
+    if let Some(id) = body.get("use").and_then(Value::as_str) {
+        host(app).store.set("coat", json!(format!("custom:{id}")));
+        push_options(app);
+        push_custom_state(app, None);
+        refresh_settings_window(app);
+    }
+    if let Some(id) = body.get("useBoard").and_then(Value::as_str) {
+        host(app).store.set("keyboardColor", json!(format!("custom:{id}")));
+        push_options(app);
+        push_custom_state(app, None);
+        refresh_settings_window(app);
+    }
+    if let Some(scale) = body.get("scale").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+        apply_scale(app, scale, true);
+        push_options(app);
+        refresh_settings_window(app);
     }
 }
 
@@ -967,6 +1131,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mut items = vec![
         check(app, "pomodoro".into(), if pomodoro { "结束番茄钟" } else { "开始番茄钟" }, pomodoro)?,
         action(app, "stats", "今日小结…")?,
+        action(app, "feed", "投喂罐罐…")?,
         action(app, "record", "拍一张动图（3 秒）")?,
         separator(app)?,
     ];
@@ -1019,6 +1184,8 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     look.push(toggle(app, "腮红", "blush", s.blush)?);
     look.push(toggle(app, "胡须", "whiskers", s.whiskers)?);
     look.push(toggle(app, "节日装扮", "festival", s.festival)?);
+    look.push(separator(app)?);
+    look.push(action(app, "custom", "捏一只猫…")?);
     items.push(submenu(app, "外观", look)?);
     items.push(submenu(app, "桌面", vec![
         submenu(app, "键盘颜色", choice(app, "keyboardColor", &json!(s.keyboard_color), &[
@@ -1027,6 +1194,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             ("樱粉", json!("pink")),
             ("薄荷", json!("mint")),
         ])?)?,
+        action(app, "customBoard", "定制键盘…")?,
         toggle(app, "鼠标线", "mouseCable", s.mouse_cable)?,
         toggle(app, "桌上的杯子（它会推下去）", "cup", s.cup)?,
         submenu(app, "透明度", choice(app, "opacity", &json!(s.opacity), &[
@@ -1045,7 +1213,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             ("不睡", json!(0.0)),
         ])?)?,
         toggle(app, "声音（摸它时呼噜）", "sound", s.sound)?,
-        action(app, "settings", "调节反应…")?,
+        action(app, "settings", "设置…")?,
     ])?);
     items.push(submenu(app, "第二只猫", vec![
         check(app, "cat2".into(), "陪着它", s.second_cat)?,
@@ -1115,13 +1283,18 @@ fn on_menu(app: &AppHandle, id: &str) {
             host(app).store.set(key, value);
             push_options(app);
             update_click_targets(app);
+            refresh_settings_window(app);
         }
     } else if let Some(value) = id.strip_prefix("scale:").and_then(|raw| raw.parse::<f64>().ok()) {
         apply_scale(app, value, true);
+        refresh_settings_window(app);
     } else {
         match id {
             "settings" => open_settings(app),
             "stats" => open_stats(app),
+            "custom" => open_custom(app, None),
+            "customBoard" => open_custom(app, Some("board")),
+            "feed" => open_feed(app),
             "record" => js_to(app, PANEL, "cat.record(3)"),
             "pomodoro" => {
                 {
@@ -1247,36 +1420,166 @@ fn prepare_launch() -> bool {
 
 // MARK: Settings window
 
+fn settings_values(app: &AppHandle) -> Value {
+    let h = host(app);
+    let s = h.settings();
+    json!({
+        "style": s.style,
+        "coat": s.coat,
+        "pattern": s.pattern,
+        "eyeColor": s.eye,
+        "eyeShine": s.shine,
+        "collar": s.collar,
+        "gloves": s.gloves,
+        "blush": s.blush,
+        "whiskers": s.whiskers,
+        "softPoints": s.soft_points,
+        "mouseCable": s.mouse_cable,
+        "keyboardColor": s.keyboard_color,
+        "opacity": s.opacity,
+        "privacy": s.privacy,
+        "clickThrough": s.click_through,
+        "runAsAdmin": s.run_as_admin,
+        "sleepAfter": s.sleep_after,
+        "tune": s.tune,
+        "scale": s.scale,
+        "sound": s.sound,
+        "keySound": s.key_sound,
+        "volume": s.volume,
+        "mouseMirror": s.mouse_mirror,
+        "festival": s.festival,
+        "cup": s.cup,
+        "secondCat": s.second_cat,
+        "pairMode": s.pair_mode,
+        "coat2": s.coat2,
+        "pomodoro": h.pomodoro,
+    })
+}
+
+fn host_state(app: &AppHandle) -> Value {
+    let h = host(app);
+    let update = match h.update.clone() {
+        UpdateState::Ready(version) => json!({ "state": "ready", "version": version }),
+        UpdateState::Downloading(_, percent) => json!({ "state": "downloading", "percent": percent }),
+        UpdateState::Checking => json!({ "state": "checking" }),
+        UpdateState::Current => json!({ "state": "current" }),
+        UpdateState::Failed => json!({ "state": "failed" }),
+        UpdateState::Idle => json!({ "state": "idle" }),
+    };
+    json!({
+        "autostart": h.autostart != Mode::Off,
+        "admin": h.settings().run_as_admin,
+        "platform": "windows",
+        "version": app.package_info().version.to_string(),
+        "update": update,
+        "notes": if h.page_failed { vec!["猫的页面未加载，详见 log.txt".to_string()] } else { Vec::<String>::new() },
+    })
+}
+
+fn push_settings_state(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(SETTINGS) else { return };
+    let state = json!({
+        "values": settings_values(app),
+        "tune": host(app).settings().tune,
+        "cats": list_of(app, "customCats"),
+        "boards": list_of(app, "customBoards"),
+        "host": host_state(app),
+    });
+    let _ = window.eval(format!("window.showSettings && showSettings({state})"));
+}
+
+fn refresh_settings_window(app: &AppHandle) {
+    push_settings_state(app);
+}
+
 fn open_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(SETTINGS) {
         let _ = window.show();
         let _ = window.set_focus();
+        push_settings_state(app);
         return;
     }
-    let height = app
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .map(|monitor| f64::from(monitor.work_area().size.height) / monitor.scale_factor() - 60.0)
-        .unwrap_or(860.0)
-        .min(860.0);
     let built = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("settings.html".into()))
-        .title("Pudding 调节")
-        .inner_size(420.0, height)
-        .resizable(false)
+        .title("Pudding 设置")
+        .inner_size(760.0, 680.0)
+        .resizable(true)
         .maximizable(false)
         .center()
         .additional_browser_args(BROWSER_ARGS)
         .initialization_script(BRIDGE)
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
-                let tune = host(window.app_handle()).settings().tune;
-                let _ = window.eval(format!("initTune({tune})"));
+                push_settings_state(window.app_handle());
             }
         })
         .build();
     if let Err(error) = built {
         log(&format!("settings window failed: {error}"));
+    }
+}
+
+fn push_custom_state(app: &AppHandle, tab: Option<&str>) {
+    let Some(window) = app.get_webview_window(CUSTOM) else { return };
+    let h = host(app);
+    let s = h.settings();
+    let selected = s.coat.strip_prefix("custom:").map(|id| json!(id));
+    let board = s.keyboard_color.strip_prefix("custom:").map(|id| json!(id));
+    let state = json!({
+        "cats": h.store.get("customCats").cloned().unwrap_or_else(|| json!([])),
+        "selected": selected,
+        "scale": s.scale,
+        "boards": h.store.get("customBoards").cloned().unwrap_or_else(|| json!([])),
+        "board": board,
+        "tab": tab,
+    });
+    let _ = window.eval(format!("window.initCustom && initCustom({state})"));
+}
+
+fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
+    if let Some(window) = app.get_webview_window(CUSTOM) {
+        let _ = window.show();
+        let _ = window.set_focus();
+        if let Some(tab) = tab {
+            let _ = window.eval(format!("window.showTab && showTab('{tab}')"));
+        }
+        push_custom_state(app, tab);
+        return;
+    }
+    let built = WebviewWindowBuilder::new(app, CUSTOM, WebviewUrl::App("custom.html".into()))
+        .title("Pudding 自定义")
+        .inner_size(960.0, 720.0)
+        .resizable(true)
+        .maximizable(false)
+        .center()
+        .additional_browser_args(BROWSER_ARGS)
+        .initialization_script(BRIDGE)
+        .on_page_load(move |window, payload| {
+            if payload.event() == PageLoadEvent::Finished {
+                push_custom_state(window.app_handle(), tab);
+            }
+        })
+        .build();
+    if let Err(error) = built {
+        log(&format!("custom window failed: {error}"));
+    }
+}
+
+fn open_feed(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(FEED) {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    let built = WebviewWindowBuilder::new(app, FEED, WebviewUrl::App("feed.html".into()))
+        .title("Pudding 投喂罐罐")
+        .inner_size(720.0, 720.0)
+        .resizable(false)
+        .maximizable(false)
+        .center()
+        .additional_browser_args(BROWSER_ARGS)
+        .build();
+    if let Err(error) = built {
+        log(&format!("feed window failed: {error}"));
     }
 }
 
