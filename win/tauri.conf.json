@@ -36,7 +36,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNFOUIyMDI5RjdENDBBRUYKUldUdkN0VDNLU0NiUHU2K0FvN2Z1WCtMZk5Eajc4OXJxSmJpeE1DSVdtWUFvZ0s2OEVUQnpzMVQK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI3QUVCNzE4RTlDNzEyRDIKUldUU0VzZnBHTGV1dC9SUmZ2bTl6VmM1dEhBbjUrWEVJZ3F2SWR2SmpqNFJuZEEzWm44WHdWSXMK",
       "endpoints": [
         "https://github.com/weng5040/Pudding/releases/latest/download/latest.json"
       ],

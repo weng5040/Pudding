@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [0.0.2] - 2026-11-28
+
 ### Added
 
 - 合并新版桌面猫前端：五页设置窗口、自定义猫（最多 8 只）、自定义键盘主题（最多 8 套）、投喂说明页。
@@ -41,5 +45,6 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.2
 [0.0.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.1
