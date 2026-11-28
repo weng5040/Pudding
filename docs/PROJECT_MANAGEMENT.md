@@ -49,7 +49,7 @@ Pudding 是一个 Windows 桌面宠物：一只猫趴在键盘前，跟随打字
 - 最新版本：`v0.0.1`（tag `5a3ef96`，2026-11-28）。
 - 活跃分支：
   - `main`：唯一长期分支，始终可发布。远端当前实际只有这一条长期分支。
-  - `cla-signatures`：CLA 机器人写入签名数据的分支，第一次有贡献者签署后自动创建；**不要手动改、不要合并进 main**。
+  - `cla-signatures`：CLA 机器人写入签名数据的分支；**仓库初始化时必须手动创建**（从 `main` 建分支，放 `signatures/cla.json`，初始内容 `{"signedContributors":[]}`），否则首次 PR 的 CLA 检查会报 `Branch cla-signatures not found`。**不要手动改签名数据、不要合并进 main**。
 - 已清理/仅本地的引用：
   - `feat/keyboard-sound` 等历史功能分支已在远端清理，需要时从 `main` 重新开。
   - `reference/upstream-1.3.2-decompiled` 不是远端分支；如果本地还保留这个目录或分支，**只作对照，不是产品代码，永远不合并、不推送**。
@@ -678,6 +678,7 @@ git push origin v0.1.1
 ### 12.2 CLA
 
 - 首次贡献必须签署 `CLA.md`；机器人会把签名写入 `cla-signatures` 分支。
+- 仓库初始化：先建好 `cla-signatures` 分支并放 `signatures/cla.json`；该分支不存在时，`contributor-assistant` 不会自动创建，PR 的 CLA 检查会直接失败。
 - CLA 允许维护者将贡献用于 GPL-3.0 以外的分发（包括闭源商业版）；贡献者保留版权。
 - 机器人 allowlist：`weng5040`、`ElloboDK`、`dependabot[bot]`、`github-actions[bot]`。新增维护者时才改 allowlist，并在 PR 中说明。
 
@@ -710,7 +711,7 @@ git push origin v0.1.1
 
 ## 14. 落地步骤（按顺序执行）
 
-1. **建标签**：按 5.2 在 GitHub Labels 中建好标签。
+1. **建标签与 CLA 分支**：按 5.2 在 GitHub Labels 中建好标签；从 `main` 新建 `cla-signatures` 分支，放入 `signatures/cla.json`，初始内容 `{"signedContributors":[]}`。
 2. **开分支保护**：按 4.4 给 `main` 加规则；把 `PR Check / pr-check` 设为 Required check。
 3. **放模板与 CI**：把本交付包中的 `.github/ISSUE_TEMPLATE/bug.yml`、`config.yml`、`pull_request_template.md`、`CODEOWNERS` 复制到仓库对应位置；把 `extras/pr-check.yml` 复制为 `.github/workflows/pr-check.yml`。
 4. **放文档**：把 `docs/PROJECT_MANAGEMENT.md`、`docs/RELEASE_CHECKLIST.md`、`docs/release-notes/TEMPLATE.md`、`README.md`、`CHANGELOG.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`CONTRIBUTING.md` 复制到仓库对应位置（`README.md` 修正过期分支说明并补贡献入口，`CONTRIBUTING.md` 更新 PR 检查说明与三端接口约束）。
