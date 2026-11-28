@@ -6,7 +6,15 @@
 
 ## [Unreleased]
 
-（暂无）
+### Changed
+
+- 发布策略改为「beta 集成分支 + main 稳定分支」：功能、修复、文档先进入 `beta`；测试版本发 `vX.Y.Z-beta.N` Pre-release；测试通过后经 `beta → main` 发布 PR 发正式版。
+- `build.yml` 增加 beta/stable 通道校验：beta tag 必须来自 `beta` 分支，stable tag 必须来自 `main`，并自动标记 Pre-release / Latest。
+- 新增 `Main PR Guard`，只允许 `beta` 分支向 `main` 发发布 PR。
+
+### Fixed
+
+- 设置窗口宽度固定为 555 物理像素、高度可拖动调整；关闭设置改为隐藏窗口，修复关闭后重新打开导致猫咪和输入监控卡死的问题。
 
 ## [0.0.4] - 2026-11-28
 

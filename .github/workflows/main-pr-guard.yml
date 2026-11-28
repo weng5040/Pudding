@@ -1,0 +1,35 @@
+name: Main PR Guard
+
+# main 是稳定分支，只接受从 beta 发起的发布 PR。
+# 日常功能、修复、文档 PR 一律提到 beta；这个 checkpoint 防止误把功能分支直接提到 main。
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  only-beta:
+    name: only-beta
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check source branch
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::main 只接受本仓库 beta 分支发起的发布 PR；当前来源仓库是 $HEAD_REPO"
+            exit 1
+          fi
+          if [ "$HEAD_BRANCH" != "beta" ]; then
+            echo "::error::main 只接受 beta 分支发起的发布 PR；当前源分支是 $HEAD_BRANCH"
+            exit 1
+          fi
+          echo "source branch is beta; main release PR is allowed"

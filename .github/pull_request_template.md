@@ -1,5 +1,7 @@
 Closes #
 
+> PR 默认目标分支是 `beta`。`main` 只接受由 `beta` 发起的发布 PR，其他来源会被 `Main PR Guard` 拦下。
+
 ## 改动类型
 
 - [ ] `feat` 新功能

@@ -2,9 +2,15 @@ name: Build
 
 # Pudding 目前只编译和发布 Windows 版（Tauri 2：Rust + WebView2 + 共享的 web/ 前端）。
 #
+# 分支与发布：
+# - beta：集成分支。功能/修复 PR 合入这里，beta 版本用 vX.Y.Z-beta.N tag 发布 Pre-release。
+# - main：稳定分支。只接受 beta -> main 的发布 PR，稳定版本用 vX.Y.Z tag 发布正式 Release。
+#
+# 本 workflow：
 # - pull request：只构建 Windows，作为检查；改 win/、web/ 或本文件才触发。
 # - workflow_dispatch：手动构建一次 Windows，产物从 run 页面下载。
-# - vX.Y.Z tag：构建 Windows 并发布 Release，版本号取自 win/package.json。
+# - vX.Y.Z-beta.N tag：构建 Windows 并发布 Pre-release，tag 必须落在 beta 分支。
+# - vX.Y.Z tag：构建 Windows 并发布正式 Release，tag 必须落在 main 分支。
 #
 # 只产出单文件 Pudding.exe：前端资源已 embed 进二进制，没有安装包。自动更新由程序自己
 # 下载新版 exe，退出后由批处理脚本替换自身（见 win/src/main.rs 的 stage_portable_update）。
@@ -26,21 +32,68 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
       - id: version
         run: |
+          set -euo pipefail
           version="$(jq -r .version win/package.json)"
-          echo "windows version $version"
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            tag_version="${GITHUB_REF_NAME#v}"
+          if [ -z "$version" ] || [ "$version" = "null" ]; then
+            echo "win/package.json version is missing" >&2
+            exit 1
+          fi
+
+          channel="dev"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            tag="${GITHUB_REF_NAME}"
+            tag_commit="$(git rev-list -n 1 "$GITHUB_REF")"
+            case "$tag" in
+              *-beta.*)
+                channel="beta"
+                ;;
+              *)
+                channel="stable"
+                ;;
+            esac
+
+            git fetch --no-tags origin \
+              +refs/heads/main:refs/remotes/origin/main \
+              +refs/heads/beta:refs/remotes/origin/beta
+
+            if [ "$channel" = "beta" ]; then
+              if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+                echo "beta tag must look like vX.Y.Z-beta.N, got $tag" >&2
+                exit 1
+              fi
+              if ! git merge-base --is-ancestor "$tag_commit" refs/remotes/origin/beta; then
+                echo "beta tag $tag is not on the beta branch" >&2
+                exit 1
+              fi
+            else
+              if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                echo "stable tag must look like vX.Y.Z, got $tag" >&2
+                exit 1
+              fi
+              if ! git merge-base --is-ancestor "$tag_commit" refs/remotes/origin/main; then
+                echo "stable tag $tag is not on the main branch" >&2
+                exit 1
+              fi
+            fi
+
+            tag_version="${tag#v}"
             if [ "$version" != "$tag_version" ]; then
-              echo "tag $GITHUB_REF_NAME does not match win/package.json version $version" >&2
+              echo "tag $tag does not match win/package.json version $version" >&2
               exit 1
             fi
           fi
+
+          echo "windows version $version ($channel)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
   windows:
     needs: plan
@@ -128,6 +181,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.plan.outputs.version }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -138,17 +192,29 @@ jobs:
 
       - name: Publish release
         run: |
+          set -euo pipefail
           title="Pudding v${VERSION}"
           notes="docs/release-notes/v${VERSION}.md"
+          if [ ! -f "$notes" ] && [ "$CHANNEL" = "beta" ]; then
+            notes="docs/release-notes/v${VERSION%%-*}.md"
+          fi
           if [ -f "$notes" ]; then
             notes_arg=(--notes-file "$notes")
           else
-            notes_arg=(--notes "Pudding v${VERSION}")
+            notes_arg=(--generate-notes)
           fi
+
+          release_args=()
+          if [ "$CHANNEL" = "beta" ]; then
+            release_args+=(--prerelease)
+          else
+            release_args+=(--latest)
+          fi
+
           if gh release view "v${VERSION}" >/dev/null 2>&1; then
-            # 重跑：标题和正文按当前仓库内容刷新，资产覆盖。
-            gh release edit "v${VERSION}" --title "$title" "${notes_arg[@]}"
+            # 重跑：标题、正文和通道按当前仓库内容刷新，资产覆盖。
+            gh release edit "v${VERSION}" --title "$title" "${notes_arg[@]}" "${release_args[@]}"
             gh release upload "v${VERSION}" out/* --clobber
             exit 0
           fi
-          gh release create "v${VERSION}" --title "$title" "${notes_arg[@]}" out/*
+          gh release create "v${VERSION}" --title "$title" "${notes_arg[@]}" "${release_args[@]}" out/*
