@@ -171,6 +171,13 @@ impl Host {
         };
         let number = |key: &str| self.store.get(key).and_then(Value::as_f64).filter(|v| v.is_finite());
         let coat = text("coat", "black");
+        let coat2 = self
+            .store
+            .get("cat2.coat")
+            .or_else(|| self.store.get("coat2"))
+            .and_then(Value::as_str)
+            .unwrap_or("orange")
+            .to_string();
         let pattern = self
             .store
             .get(&format!("pattern.{coat}"))
@@ -205,7 +212,7 @@ impl Host {
             cup: self.store.get("cup") != Some(&Value::Bool(false)),
             second_cat: self.store.get("secondCat") == Some(&Value::Bool(true)),
             pair_mode: text("pairMode", "play"),
-            coat2: text("cat2.coat", "orange"),
+            coat2,
             custom_cats: self.store.get("customCats").and_then(Value::as_array).cloned().unwrap_or_default(),
             custom_boards: self.store.get("customBoards").and_then(Value::as_array).cloned().unwrap_or_default(),
             coat,
@@ -887,7 +894,9 @@ fn on_settings_message(app: &AppHandle, body: &Value) {
         {
             let mut h = host(app);
             for (key, value) in set {
-                h.store.set(key, value.clone());
+                // The settings page uses `coat2`; the store and the menu use `cat2.coat`.
+                let stored = if key.as_str() == "coat2" { "cat2.coat" } else { key.as_str() };
+                h.store.set(stored, value.clone());
             }
         }
         if let Some(second) = set.get("secondCat").and_then(Value::as_bool) {
