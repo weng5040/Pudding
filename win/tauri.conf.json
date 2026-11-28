@@ -15,22 +15,31 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "copyright": "Copyright © 2026 ElloboDK; Pudding fork © 2026 weng5040",
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "windows": {
       "nsis": {
         "installMode": "perMachine",
-        "languages": ["SimpChinese"],
+        "languages": [
+          "SimpChinese"
+        ],
         "installerHooks": "./installer-hooks.nsh"
       }
     }
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJERjI2OTA3Q0I4N0Q5RTQKUldUazJZZkxCMm55dlVUSHBheUI1ZHF3d3BnMmF0dnlWRmhZbERxdDdvRUVzU1VqUnArTVMvUnQK",
-      "endpoints": ["https://github.com/weng5040/Pudding/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNFOUIyMDI5RjdENDBBRUYKUldUdkN0VDNLU0NiUHU2K0FvN2Z1WCtMZk5Eajc4OXJxSmJpeE1DSVdtWUFvZ0s2OEVUQnpzMVQK",
+      "endpoints": [
+        "https://github.com/weng5040/Pudding/releases/latest/download/latest.json"
+      ],
       "windows": {
         "installMode": "passive"
       }

@@ -2,11 +2,12 @@ name: Build
 
 # Pudding 目前只编译和发布 Windows 版（Tauri 2：Rust + WebView2 + 共享的 web/ 前端）。
 #
-# - pull request：只构建 Windows，未签名，作为检查；改 win/、web/ 或本文件才触发。
+# - pull request：只构建 Windows，作为检查；改 win/、web/ 或本文件才触发。
 # - workflow_dispatch：手动构建一次 Windows，产物从 run 页面下载。
 # - vX.Y.Z tag：构建 Windows 并发布 Release，版本号取自 win/package.json。
 #
-# mac/ 与 linux/ 的构建脚本仍保留在仓库里，作为以后跨平台发布的接口，暂不进入 CI。
+# 只产出单文件 Pudding.exe：前端资源已 embed 进二进制，没有安装包。自动更新由程序自己
+# 下载新版 exe，退出后由批处理脚本替换自身（见 win/src/main.rs 的 stage_portable_update）。
 on:
   pull_request:
     paths:
@@ -68,48 +69,49 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # 未签名构建，不生成 updater 的 .sig（那需要私钥）。安装包与绿色单文件 exe 都会产出。
-      - name: Build installer and portable exe
-        run: npm run dist -- --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      # 单文件构建：--no-bundle 只产 target/release/Pudding.exe，前端资源已经 embed。
+      - name: Build portable exe
+        run: npm run portable
+
+      # minisign 签名。程序更新时用 tauri.conf.json 里的公钥验签，对不上就不替换。
+      # 没配 TAURI_SIGNING_PRIVATE_KEY 时跳过，构建仍能用于本地测试（此时没有自动更新）。
+      - name: Sign the exe
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY 未配置，跳过签名"
+            exit 0
+          fi
+          npx tauri signer sign target/release/Pudding.exe
 
       - name: Collect release files
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
-          version="$(node -p "require('./package.json').version")"
           mkdir -p out
-          cp target/release/bundle/nsis/Pudding_"$version"_x64-setup.exe out/Pudding-Windows-Setup.exe
-          # 绿色版：前端资源已 embed 进 exe，复制走就能双击运行（系统需有 WebView2 Runtime，Win10 1803+ 自带）
           cp target/release/Pudding.exe out/Pudding.exe
+          if [ -f target/release/Pudding.exe.sig ]; then
+            cp target/release/Pudding.exe.sig out/Pudding.exe.sig
+            url="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Pudding.exe"
+            date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            SIG="$(cat out/Pudding.exe.sig)" URL="$url" DATE="$date" VERSION="$VERSION" \
+            node -e '
+              const fs = require("fs");
+              const { VERSION, URL, DATE, SIG } = process.env;
+              fs.writeFileSync("out/latest.json", JSON.stringify({
+                version: VERSION,
+                pub_date: DATE,
+                platforms: { "windows-x86_64": { signature: SIG, url: URL } },
+              }, null, 2) + "\n");
+            '
+          else
+            echo "::warning::没有 .sig，跳过 latest.json"
+          fi
+          ( cd out && sha256sum Pudding.exe $(ls latest.json 2>/dev/null) > SHA256SUMS )
           ls -l out
-          [ -f target/release/bundle/nsis/Pudding_"$version"_x64-setup.exe.sig ] || exit 0
-          url="https://github.com/weng5040/Pudding/releases/download/v$version/Pudding-Windows-Setup.exe"
-          date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          VERSION="$version" URL="$url" DATE="$date" \
-          SIG="$(cat target/release/bundle/nsis/Pudding_"$version"_x64-setup.exe.sig)" \
-          node -e '
-            const fs = require("fs");
-            const { VERSION, URL, DATE, SIG } = process.env;
-            fs.writeFileSync("out/latest.json", JSON.stringify({
-              version: VERSION,
-              pub_date: DATE,
-              platforms: { "windows-x86_64": { signature: SIG, url: URL } },
-            }, null, 2));
-            const exe = fs.readFileSync("out/Pudding-Windows-Setup.exe");
-            const sha512 = require("crypto").createHash("sha512").update(exe).digest("base64");
-            fs.writeFileSync("out/latest.yml", [
-              `version: ${VERSION}`,
-              "files:",
-              "  - url: Pudding-Windows-Setup.exe",
-              `    sha512: ${sha512}`,
-              `    size: ${exe.length}`,
-              "path: Pudding-Windows-Setup.exe",
-              `sha512: ${sha512}`,
-              `releaseDate: '\''${DATE}'\''`,
-              "",
-            ].join("\n"));
-          '
-          cat out/latest.json out/latest.yml
+          [ -f out/latest.json ] && cat out/latest.json || true
 
-      # 未签名的检查构建也上传，方便从 PR 的 run 页面直接取来试。
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pudding-windows
@@ -125,7 +127,10 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: pudding-windows
@@ -133,17 +138,17 @@ jobs:
 
       - name: Publish release
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            # 重跑：用本次构建的文件覆盖，其余保留。
-            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          title="Pudding v${VERSION}"
+          notes="docs/release-notes/v${VERSION}.md"
+          if [ -f "$notes" ]; then
+            notes_arg=(--notes-file "$notes")
+          else
+            notes_arg=(--notes "Pudding v${VERSION}")
+          fi
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            # 重跑：标题和正文按当前仓库内容刷新，资产覆盖。
+            gh release edit "v${VERSION}" --title "$title" "${notes_arg[@]}"
+            gh release upload "v${VERSION}" out/* --clobber
             exit 0
           fi
-          previous="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
-          echo "previous release ${previous:-none (first release)}"
-          if [ -n "$previous" ]; then
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
-              --generate-notes --notes-start-tag "$previous" out/*
-          else
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
-              --generate-notes out/*
-          fi
+          gh release create "v${VERSION}" --title "$title" "${notes_arg[@]}" out/*

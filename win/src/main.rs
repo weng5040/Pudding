@@ -1517,14 +1517,72 @@ async fn check_for_updates(app: AppHandle, manual: bool) -> bool {
     }
 }
 
-/// Runs the downloaded installer, which closes this process and starts the new version.
+/// Replaces this exe with the downloaded one. Windows locks a running executable, so a small
+/// batch script waits for this process to exit, swaps the file, and starts the new build.
 fn install_update(app: &AppHandle) {
     let Some((update, bytes)) = host(app).downloaded.take() else { return };
-    log(&format!("installing update {}", update.version));
-    if let Err(error) = update.install(bytes) {
-        log(&format!("update install failed: {error}"));
-        set_update(app, UpdateState::Failed);
+    let version = update.version.clone();
+    log(&format!("installing update {version}"));
+    match stage_portable_update(&version, &bytes) {
+        Ok(()) => {
+            log("update staged, restarting");
+            app.exit(0);
+        }
+        Err(error) => {
+            log(&format!("update install failed: {error}"));
+            set_update(app, UpdateState::Failed);
+        }
     }
+}
+
+/// Writes the downloaded exe next to a script that swaps it in once this process is gone. The
+/// single-file build has no installer to run, so the new exe replaces the old one in place.
+#[cfg(windows)]
+fn stage_portable_update(version: &str, bytes: &[u8]) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+
+    let target = std::env::current_exe().map_err(|error| error.to_string())?;
+    let dir = std::env::temp_dir().join("Pudding-update");
+    fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    let staged = dir.join(format!("Pudding-{version}.exe"));
+    fs::write(&staged, bytes).map_err(|error| error.to_string())?;
+
+    // cmd expands %NAME%, so double any % that a user name or folder might contain.
+    let flat = |path: &std::path::Path| path.display().to_string().replace('%', "%%");
+    let script = dir.join("apply-update.cmd");
+    let body = format!(
+        "@echo off\r\n\
+         :wait\r\n\
+         tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul\r\n\
+         if not errorlevel 1 (\r\n\
+         \x20 timeout /t 1 /nobreak >nul\r\n\
+         \x20 goto wait\r\n\
+         )\r\n\
+         move /y \"{staged}\" \"{target}\" >nul 2>&1\r\n\
+         if errorlevel 1 (\r\n\
+         \x20 echo failed> \"%~dp0result.txt\"\r\n\
+         ) else (\r\n\
+         \x20 echo ok> \"%~dp0result.txt\"\r\n\
+         \x20 start \"\" \"{target}\"\r\n\
+         )\r\n\
+         del \"%~f0\"\r\n",
+        pid = std::process::id(),
+        staged = flat(&staged),
+        target = flat(&target),
+    );
+    fs::write(&script, body).map_err(|error| error.to_string())?;
+    std::process::Command::new("cmd")
+        .arg("/C")
+        .arg(&script)
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn stage_portable_update(_version: &str, _bytes: &[u8]) -> Result<(), String> {
+    Err("single-file updates are Windows-only".into())
 }
 
 fn start_update_checks(app: &AppHandle) {
