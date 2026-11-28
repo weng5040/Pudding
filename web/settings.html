@@ -386,18 +386,8 @@ const flag = key => [() => v()[key], on => set(key, on)];
   // Only coats whose stripes would show get the choice; black and white stay plain.
   seg(row(c, '花纹', { when: () => v().coat === 'orange' || v().coat === 'grey' }), [['纯色', 'solid'], ['虎斑条纹', 'tabby']],
     () => v().pattern === 'tabby' || (v().pattern === 'auto' && v().coat === 'orange') ? 'tabby' : 'solid', x => set('pattern', x));
-  // The second cat shares the look, so its coat counts too.
   toggle(row(c, '重点色柔和渐变', { hint: '脸、耳朵、腿和尾巴的深色慢慢过渡，而不是一条清楚的边。',
-    when: () => hasPoints(v().coat) || (v().secondCat && hasPoints(v().coat2)) }), ...flag('softPoints'));
-
-  // Only its coat differs from the first cat's, so it lives here; the rest shows once it is there.
-  c = card(p, '第二只猫');
-  const two = () => v().secondCat;
-  toggle(row(c, '陪着它', { hint: '再来一只猫，在主猫旁边。它和主猫的外观一样，只是毛色可以不同。' }), ...flag('secondCat'));
-  swatches(row(c, '它的毛色', { when: two }), coatList, () => v().coat2, coat => set('coat2', coat),
-    { label: '捏一只', run: () => send({ run: 'custom' }) });
-  seg(row(c, '怎么相处', { when: two, hint: '一起玩：各有键盘鼠标，会互相打闹。分工：一只打字，一只管鼠标。' }),
-    [['一起玩', 'play'], ['分工', 'split']], () => v().pairMode, x => set('pairMode', x));
+    when: () => hasPoints(v().coat) }), ...flag('softPoints'));
 
   c = card(p, '五官');
   seg(row(c, '眼睛颜色'), [['跟随毛色', 'auto'], ['金色', 'gold', EYES.gold], ['绿色', 'green', EYES.green], ['蓝色', 'blue', EYES.blue],
@@ -460,8 +450,6 @@ function preview() {
   c = card(p, '桌上');
   toggle(row(c, '鼠标线'), ...flag('mouseCable'));
   toggle(row(c, '鼠标按猫的视角移动', { hint: '桌上的鼠标左右、前后都反过来动，和猫看到的一样。' }), ...flag('mouseMirror'));
-  toggle(row(c, '桌上的杯子', { hint: '它时不时会把杯子推下去。' }), ...flag('cup'));
-  demos(c, [['看它推杯子', 'push']], () => v().cup);
 
   c = card(p, '窗口');
   const scale = x => {
@@ -596,10 +584,6 @@ function tuneGroup(p, g, { c = card(p, g.group), acts } = {}) {
 
 {
   const p = pages.remind;
-  const c = card(p, '番茄钟');
-  stateButton(row(c, '番茄钟', { hint: '专注时猫安静陪着，不做小动作；到点它会提醒你休息。' }),
-    () => v().pomodoro ? ['结束番茄钟'] : ['开始番茄钟', true, true], () => send({ run: 'pomodoro' }));
-  tuneGroup(p, group('番茄钟'), { c });
   tuneGroup(p, group('照顾你'), { acts: [['看它提醒休息', 'nag'], ['看它打哈欠', 'yawn']] });
 }
 
@@ -613,8 +597,9 @@ function updateLook() {
     case 'ready': return [`重启并更新到 v${u.version}`, true, true];
     case 'downloading': return [u.percent != null ? `正在下载 ${u.percent}%` : '正在下载更新…', false];
     case 'checking': return ['正在检查…', false];
-    case 'current': return ['已是最新版本', false];
+    case 'current': return ['已是最新版本', true];
     case 'failed': return ['检查失败，重试'];
+    case 'manual': return ['手动下载测试版', true, true];
     case 'off': return [u.note || '不自动更新', false];
     default: return ['检查更新'];
   }
@@ -653,13 +638,16 @@ function updateLook() {
   c = card(p, '关于');
   const about = row(c, 'Pudding');
   updates.push(() => { about.head.firstChild.textContent = h().version ? `Pudding v${h().version}` : 'Pudding'; });
-  stateButton(about, updateLook, () => send({ run: h().update?.state === 'ready' ? 'install' : 'update' }));
+  stateButton(about, updateLook, () => send({ run: h().update?.state === 'ready' ? 'install' : h().update?.state === 'manual' ? 'releases' : 'update' }));
+  const manualHint = el('div', 'hint', 'Beta 测试版不自动更新。请到 GitHub Releases 下载最新测试版并手动替换。');
+  manualHint.style.whiteSpace = 'pre-line';
+  updates.push(() => { manualHint.hidden = h().update?.state !== 'manual'; });
   const notes = el('div', 'hint');
   notes.style.whiteSpace = 'pre-line';
+  about.append(manualHint);
   about.append(notes);
   // Problems the app found, such as a keyboard hook that did not start.
   updates.push(() => { notes.textContent = (h().notes || []).join('\n'); notes.hidden = !h().notes?.length; });
-  actions(c, [['投喂罐罐…', () => send({ run: 'feed' })]]);
 }
 
 // Called by the app with the current settings (see the top of this script).

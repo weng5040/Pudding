@@ -1,5 +1,6 @@
 name: Build
 
+# PUDDING-FORK[F001] 仅构建/发布 Windows 单文件版；macOS / Linux 只保留源码接口。
 # Pudding 目前只编译和发布 Windows 版（Tauri 2：Rust + WebView2 + 共享的 web/ 前端）。
 #
 # 分支与发布：

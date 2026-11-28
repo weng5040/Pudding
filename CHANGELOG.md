@@ -6,6 +6,57 @@
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-11-29
+
+### Changed
+
+- 设置窗口与自定义窗口统一为固定 555px 宽、高度可调；关闭只隐藏，重开时复用同一个 WebView2。
+- 更新 Pudding 项目图标、Windows / Linux 应用图标、托盘图标与下载页图标，并补充 1200×630 社交预览图。
+- 正式版继续使用 `tauri-plugin-updater` 检查稳定版更新。
+
+### Removed
+
+- 删除第二只猫、番茄钟、投喂罐罐、桌上杯子及全部相关开关、菜单入口和状态字段。
+
+### Fixed
+
+- 修复「捏一只猫…」和「定制键盘…」打开后白屏、关闭无响应的问题。
+- 修复自定义页取色、选色、花纹开关没有实时预览的问题；新建自定义猫或键盘后自动启用。
+- 修复设置页点击「检查更新」后没有状态提示的问题。
+
+## [0.0.6-beta.2] - 2026-11-29
+
+### Changed
+
+- Beta / Pre-release 版本停用自动更新与后台定时检查；设置页改为提示手动到 GitHub Releases 下载最新测试版。
+- 正式版继续使用 `tauri-plugin-updater` 检查稳定版更新。
+- 更新 Pudding 项目图标、Windows / Linux 应用图标、托盘图标与下载页图标，并补充 1200×630 社交预览图。
+
+## [0.0.6-beta.1] - 2026-11-29
+
+### Added
+
+- 新增 `docs/FORK_NOTES.md`：记录 Pudding 相对上游 KeyCat 的修改、精简和新增，统一使用 `PUDDING-FORK[Fxxx]` 标记。
+- 新增 `docs/UPSTREAM_SYNC.md` 与 `tools/fork-sync/compare.mjs`：KeyCat 发新版本后生成新增 / 修改 / 删除文件报告，辅助选择性移植。
+
+### Changed
+
+- 深夜催睡（`nightOn`）默认改为关闭。
+- 设置窗口与自定义窗口的关闭行为统一为隐藏窗口，重开时复用同一个 WebView2。
+- 自定义窗口改为和设置窗口一致：固定 555px 宽、仅高度可调，默认 555×1111。
+
+### Removed
+
+- 删除第二只猫、番茄钟、投喂罐罐、桌上杯子及全部相关开关、菜单入口和状态字段。
+
+### Fixed
+
+- 修复「捏一只猫…」和「定制键盘…」打开后白屏、无法关闭的问题。
+- 修复自定义页「取色」按钮无响应、取色/选色后桌面猫不刷新、花纹开关没有实时预览的问题；新建自定义猫或键盘后会自动启用。
+- 修复设置页点击「检查更新」后没有状态提示的问题，检查中 / 已是最新 / 失败 / 可更新都会即时显示。
+
+## [0.0.5-beta.1] - 2026-11-28
+
 ### Changed
 
 - 发布策略改为「beta 集成分支 + main 稳定分支」：功能、修复、文档先进入 `beta`；测试版本发 `vX.Y.Z-beta.N` Pre-release；测试通过后经 `beta → main` 发布 PR 发正式版。
@@ -67,7 +118,11 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.4...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.6...HEAD
+[0.0.6]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6
+[0.0.6-beta.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6-beta.2
+[0.0.6-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6-beta.1
+[0.0.5-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.5-beta.1
 [0.0.4]: https://github.com/weng5040/Pudding/releases/tag/v0.0.4
 [0.0.3]: https://github.com/weng5040/Pudding/releases/tag/v0.0.3
 [0.0.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.2

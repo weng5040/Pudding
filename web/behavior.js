@@ -31,10 +31,7 @@
     keySound: "off",
     volume: 0.6,
     festival: true,
-    cup: true,
-    pomodoro: false,
     mouseMirror: false,
-    role: "both",
     persist: true,
     outfit: null
   };
@@ -107,9 +104,6 @@
     greetPending: false,
     sulkUntil: 0,
     sulkPet: 0,
-    pomo: null,
-    pomoSent: "",
-    friend: null,
     rec: null,
     lying: null,
     twitch: null,
@@ -1246,7 +1240,7 @@
     if (_0x55cf5c.cross || _0x4a9d26) {
       _0x55cf5c.busyUntil = Math.max(_0x55cf5c.busyUntil, _0x4f7f24 + 1);
     }
-    const _0x9aa5d6 = !!_0x55cf5c.pomo;
+    const _0x9aa5d6 = false;
     if (!_0x55cf5c.nag && TUNING.breakAfter > 0 && !_0x9aa5d6 && !_0x55cf5c.asleep && _0x2a97ed.role !== "mouse" && _0x559c50 - _0x55cf5c.workStart > TUNING.breakAfter * 60000 && _0x559c50 - _0x55cf5c.lastInputWall < 10000) {
       _0x55cf5c.nag = {
         t0: _0x4f7f24,
@@ -1281,59 +1275,7 @@
         _0x415a02("该睡觉啦", 3);
       }
     }
-    if (_0x55cf5c.pomo) {
-      const _0x52ed27 = _0x55cf5c.pomo.until - _0x559c50;
-      if (_0x52ed27 <= 0) {
-        if (_0x55cf5c.pomo.phase === "focus") {
-          _0x290165.add("focus");
-          _0x55cf5c.pomo = {
-            phase: "break",
-            until: _0x559c50 + TUNING.pomoBreak * 60000
-          };
-          _0x415a02(`专注完成！休息 ${TUNING.pomoBreak} 分钟`, 4);
-          _0x1f64a3(_0x4f7f24);
-          if (!_0x55cf5c.scene) {
-            _0x347109("stretch", _0x4f7f24);
-          }
-        } else {
-          _0x55cf5c.pomo = {
-            phase: "focus",
-            until: _0x559c50 + TUNING.pomoFocus * 60000
-          };
-          _0x415a02("继续专注吧", 3);
-        }
-      }
-      const _0x3ccd7d = Math.max(1, Math.ceil((_0x55cf5c.pomo.until - _0x559c50) / 60000));
-      const {
-        tex: _0x2d0a71
-      } = K.badgeTexture(String(_0x3ccd7d), _0x55cf5c.pomo.phase);
-      if (_0x28bb7e.material.map !== _0x2d0a71) {
-        _0x28bb7e.material.map = _0x2d0a71;
-        _0x28bb7e.material.needsUpdate = true;
-      }
-      _0x28bb7e.visible = true;
-      _0x28bb7e.position.set(-1.12, 1.82, 0.3);
-      _0x28bb7e.scale.set(0.5, 0.25, 1);
-      const _0x32e2a9 = _0x55cf5c.pomo.phase + _0x3ccd7d;
-      if (_0x55cf5c.pomoSent !== _0x32e2a9) {
-        _0x55cf5c.pomoSent = _0x32e2a9;
-        _0x56f3a9({
-          pomodoro: {
-            phase: _0x55cf5c.pomo.phase,
-            left: _0x3ccd7d
-          }
-        });
-      }
-    } else {
-      _0x28bb7e.visible = false;
-      if (_0x55cf5c.pomoSent) {
-        _0x55cf5c.pomoSent = "";
-        _0x56f3a9({
-          pomodoro: null
-        });
-      }
-    }
-    const _0xf74134 = _0x55cf5c.pomo && _0x55cf5c.pomo.phase === "focus";
+    const _0xf74134 = false;
     const _0x485064 = _0x4f7f24 < _0x55cf5c.sulkUntil;
     if (_0x485064 && _0x55cf5c.petting) {
       _0x55cf5c.sulkPet += _0x265a10;
@@ -2236,7 +2178,6 @@
       _0x5f2ea8(_0x27096b);
     },
     options(_0x3cc9fa) {
-      const _0xba0946 = _0x2a97ed.pomodoro;
       Object.assign(_0x2a97ed, _0x3cc9fa);
       if (_0x3cc9fa.tune) {
         for (const _0x453f18 of TUNING_SCHEMA) {
@@ -2249,15 +2190,6 @@
       _0x2460b2.group.visible = _0x2a97ed.role !== "mouse";
       _0x150b3a.setVisible(_0x2a97ed.role !== "keys");
       _0x290165.setPersist(_0x2a97ed.persist);
-      if (_0x2a97ed.pomodoro && !_0xba0946) {
-        _0x55cf5c.pomo = {
-          phase: "focus",
-          until: Date.now() + TUNING.pomoFocus * 60000
-        };
-      }
-      if (!_0x2a97ed.pomodoro) {
-        _0x55cf5c.pomo = null;
-      }
       _0x45bf4e();
       _0x55cf5c.busyUntil = _0x3f0a78() + 1;
     },
@@ -2304,39 +2236,6 @@
         })
       };
       _0x55cf5c.busyUntil = _0x3f0a78() + _0x592ff8 + 1;
-    },
-    friend(_0x1bcbee, _0x478dfc) {
-      _0x55cf5c.friend = _0x1bcbee === null || _0x1bcbee === undefined ? null : {
-        x: _0x1bcbee,
-        y: _0x478dfc
-      };
-    },
-    friendEvent(_0x462f98) {
-      const _0x384bee = _0x3f0a78();
-      if (_0x55cf5c.asleep) {
-        return;
-      }
-      if (_0x462f98 === "swat") {
-        _0x3c393c.flinch.kick(6);
-        _0x3c393c.squash.kick(0.4);
-        if (Math.random() < 0.5 && !_0x55cf5c.scene && _0x55cf5c.friend) {
-          setTimeout(() => {
-            if (!_0x55cf5c.scene) {
-              _0x33446a(_0x3f0a78());
-            }
-          }, 700);
-        }
-      } else if (_0x462f98 === "blink" && Math.random() < 0.7) {
-        setTimeout(() => {
-          _0x55cf5c.act = {
-            kind: "slowBlink",
-            t0: _0x3f0a78(),
-            dur: 1.6,
-            side: 1
-          };
-        }, 600);
-      }
-      _0x55cf5c.busyUntil = Math.max(_0x55cf5c.busyUntil, _0x384bee + 2);
     },
     test(_0x2ea3bd) {
       const _0x248597 = _0x3f097f[_0x2ea3bd];

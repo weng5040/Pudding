@@ -39,12 +39,9 @@ use store::Store;
 
 const DESIGN: (f64, f64) = (360.0, 368.0); // mac/App.swift designSize at scale 1
 const PANEL: &str = "panel";
-/// The second cat's window, when 第二只猫 is on. Its own settings carry the `cat2.` prefix.
-const PANEL2: &str = "panel2";
 const SETTINGS: &str = "settings";
 const STATS: &str = "stats";
 const CUSTOM: &str = "custom";
-const FEED: &str = "feed";
 /// Every webview gets the same arguments, since they share one data folder: WebView2's own
 /// defaults, plus letting the purr (Web Audio) start without a click on the page.
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
@@ -52,6 +49,8 @@ const TRAY: &str = "tray";
 const DEV: bool = cfg!(debug_assertions);
 /// tauri.conf.json `identifier`, which names the app data folder in %APPDATA%.
 const IDENTIFIER: &str = "com.weng5040.pudding";
+/// Beta builds update by hand; stable builds use tauri-plugin-updater.
+const RELEASES_URL: &str = "https://github.com/weng5040/Pudding/releases";
 
 // The web scene talks to its host through `window.webkit.messageHandlers.<name>.postMessage`,
 // the WKWebView bridge the mac build uses. Recreate that shape on top of Tauri IPC so the frontend
@@ -74,6 +73,8 @@ enum UpdateState {
     Ready(String),
     Current,
     Failed,
+    /// Pre-release builds do not use the updater; the settings page links to Releases instead.
+    Manual,
 }
 
 struct Drag {
@@ -90,13 +91,11 @@ struct Cat {
     answered: bool,
     hit: String,
     last_cursor: (i32, i32),
-    /// Where the other cat's head was last reported to this one, in its page's pixels.
-    last_friend: Option<(i32, i32)>,
 }
 
 impl Cat {
     fn new() -> Self {
-        Self { page_ready: false, answered: false, hit: "none".into(), last_cursor: (-9999, -9999), last_friend: None }
+        Self { page_ready: false, answered: false, hit: "none".into(), last_cursor: (-9999, -9999) }
     }
 }
 
@@ -117,8 +116,6 @@ struct Host {
     autostart: Mode,
     update: UpdateState,
     downloaded: Option<(Update, Vec<u8>)>,
-    /// Not remembered across restarts: a pomodoro started yesterday is over.
-    pomodoro: bool,
     /// A cat window could not be made, or its page never answered (see watch_page).
     page_failed: bool,
 }
@@ -151,11 +148,6 @@ struct Settings {
     volume: f64,
     mouse_mirror: bool,
     festival: bool,
-    cup: bool,
-    second_cat: bool,
-    /// "play": both cats have a keyboard and mouse; "split": the main cat types, the second works the mouse.
-    pair_mode: String,
-    coat2: String,
     custom_cats: Vec<Value>,
     custom_boards: Vec<Value>,
 }
@@ -171,13 +163,6 @@ impl Host {
         };
         let number = |key: &str| self.store.get(key).and_then(Value::as_f64).filter(|v| v.is_finite());
         let coat = text("coat", "black");
-        let coat2 = self
-            .store
-            .get("cat2.coat")
-            .or_else(|| self.store.get("coat2"))
-            .and_then(Value::as_str)
-            .unwrap_or("orange")
-            .to_string();
         let pattern = self
             .store
             .get(&format!("pattern.{coat}"))
@@ -209,10 +194,6 @@ impl Host {
             volume: number("volume").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.6),
             mouse_mirror: self.store.get("mouseMirror") == Some(&Value::Bool(true)),
             festival: self.store.get("festival") != Some(&Value::Bool(false)),
-            cup: self.store.get("cup") != Some(&Value::Bool(false)),
-            second_cat: self.store.get("secondCat") == Some(&Value::Bool(true)),
-            pair_mode: text("pairMode", "play"),
-            coat2,
             custom_cats: self.store.get("customCats").and_then(Value::as_array).cloned().unwrap_or_default(),
             custom_boards: self.store.get("customBoards").and_then(Value::as_array).cloned().unwrap_or_default(),
             coat,
@@ -228,18 +209,18 @@ fn panel(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(PANEL)
 }
 
-/// The cat windows that exist, main cat first.
+/// The cat window that exists.
 fn panels(app: &AppHandle) -> Vec<(&'static str, WebviewWindow)> {
-    [PANEL, PANEL2].into_iter().filter_map(|label| app.get_webview_window(label).map(|w| (label, w))).collect()
+    app.get_webview_window(PANEL).map(|w| (PANEL, w)).into_iter().collect()
 }
 
 fn cat_label(label: &str) -> Option<&'static str> {
-    [PANEL, PANEL2].into_iter().find(|l| *l == label)
+    (label == PANEL).then_some(PANEL)
 }
 
 /// Prefix of a cat's own keys in the store (position, coat).
-fn prefix(label: &str) -> &'static str {
-    if label == PANEL { "" } else { "cat2." }
+fn prefix(_label: &str) -> &'static str {
+    ""
 }
 
 // MARK: Logging
@@ -304,25 +285,15 @@ fn custom_item(list: &[Value], value: &str) -> Option<Value> {
     list.iter().find(|item| item.get("id").and_then(Value::as_str) == Some(id)).cloned()
 }
 
-fn options(app: &AppHandle, label: &str) -> Value {
-    let (s, pomodoro) = {
-        let h = host(app);
-        (h.settings(), h.pomodoro)
-    };
-    let main = label == PANEL;
-    let role = match (s.second_cat && s.pair_mode == "split", main) {
-        (false, _) => "both",
-        (true, true) => "keys",
-        (true, false) => "mouse",
-    };
-    let coat = if main { s.coat.as_str() } else { s.coat2.as_str() };
-    let custom_cat = custom_item(&s.custom_cats, coat);
+fn options(app: &AppHandle, _label: &str) -> Value {
+    let s = host(app).settings();
+    let custom_cat = custom_item(&s.custom_cats, &s.coat);
     let custom_board = custom_item(&s.custom_boards, &s.keyboard_color);
     json!({
         "style": s.style,
-        "coat": if custom_cat.is_some() { "custom" } else { coat },
+        "coat": if custom_cat.is_some() { "custom" } else { s.coat.as_str() },
         "custom": custom_cat,
-        "pattern": if main && !s.coat.starts_with("custom:") { s.pattern.as_str() } else { "auto" },
+        "pattern": if !s.coat.starts_with("custom:") { s.pattern.as_str() } else { "auto" },
         "eye": s.eye,
         "shine": s.shine,
         "blush": s.blush,
@@ -342,10 +313,7 @@ fn options(app: &AppHandle, label: &str) -> Value {
         "volume": s.volume,
         "mouseMirror": s.mouse_mirror,
         "festival": s.festival,
-        "cup": s.cup,
-        "pomodoro": main && pomodoro,
-        "role": role,
-        "persist": main,
+        "persist": true,
     })
 }
 
@@ -371,7 +339,6 @@ fn on_page_ready(app: &AppHandle, label: &'static str) {
         let cat = h.cats.entry(label).or_insert_with(Cat::new);
         let first = !cat.page_ready;
         cat.page_ready = true;
-        cat.last_friend = None;
         first && label == PANEL
     };
     log(&format!("page loaded for {label}"));
@@ -507,26 +474,6 @@ fn watch_page(app: &AppHandle, label: &'static str) {
     });
 }
 
-/// Adds or removes the second cat.
-fn set_second_cat(app: &AppHandle, on: bool) {
-    host(app).store.set("secondCat", json!(on));
-    match (on, app.get_webview_window(PANEL2)) {
-        (true, None) => {
-            if let Err(error) = create_panel(app, PANEL2) {
-                log(&format!("second cat failed: {error}"));
-                host(app).cats.remove(PANEL2);
-            }
-        }
-        (false, Some(window)) => {
-            host(app).cats.remove(PANEL2);
-            let _ = window.destroy();
-            js_to(app, PANEL, "cat.friend(null)");
-        }
-        _ => {}
-    }
-    push_options(app);
-}
-
 // MARK: Frame loop
 
 fn tick(app: &AppHandle) {
@@ -576,16 +523,9 @@ fn tick(app: &AppHandle) {
     let to_page = |frame: &(&str, (i32, i32), f64), x: f64, y: f64| {
         (((x - f64::from(frame.1 .0)) / frame.2).round() as i32, ((y - f64::from(frame.1 .1)) / frame.2).round() as i32)
     };
-    for (i, frame) in frames.iter().enumerate() {
+    for frame in frames.iter() {
         let label = frame.0;
         let cursor = to_page(frame, pointer.x, pointer.y);
-        // Each cat knows where the other one's head is, to look at it and play: the scene puts
-        // the head at the same place in the window at any size.
-        let friend = frames.get(1 - i.min(1)).filter(|_| frames.len() > 1).map(|other| {
-            let size = window_size(host(app).scale());
-            let head = (f64::from(other.1 .0) + size.width * other.2 * 0.49, f64::from(other.1 .1) + size.height * other.2 * 0.36);
-            to_page(frame, head.0, head.1)
-        });
         let mut calls = Vec::new();
         {
             let mut h = host(app);
@@ -593,12 +533,6 @@ fn tick(app: &AppHandle) {
             if cursor != cat.last_cursor {
                 cat.last_cursor = cursor;
                 calls.push(format!("cat.cursor({},{})", cursor.0, cursor.1));
-            }
-            if let Some(at) = friend {
-                if cat.last_friend.map_or(true, |f| (f.0 - at.0).abs() + (f.1 - at.1).abs() > 2) {
-                    cat.last_friend = Some(at);
-                    calls.push(format!("cat.friend({},{})", at.0, at.1));
-                }
             }
         }
         if delta != (0.0, 0.0) {
@@ -831,7 +765,7 @@ fn update_click_targets(app: &AppHandle) {
 // MARK: Bridge
 
 #[tauri::command]
-fn host_message(app: AppHandle, webview: Webview, channel: String, message: Value) {
+async fn host_message(app: AppHandle, webview: Webview, channel: String, message: Value) {
     match (webview.label(), channel.as_str()) {
         (label, "cat") => {
             if let Some(label) = cat_label(label) {
@@ -883,9 +817,6 @@ fn on_cat_message(app: &AppHandle, label: &'static str, message: &Value) {
                 let _ = window.eval(format!("showPortrait({})", json!(portrait)));
             }
         }
-    } else if let Some(event) = message.get("friend").and_then(Value::as_str).filter(|e| ["swat", "blink"].contains(e)) {
-        let other = if label == PANEL { PANEL2 } else { PANEL };
-        js_to(app, other, &format!("cat.friendEvent('{event}')"));
     }
 }
 
@@ -910,9 +841,7 @@ fn on_settings_message(app: &AppHandle, body: &Value) {
         {
             let mut h = host(app);
             for (key, value) in &changes {
-                // The settings page uses `coat2`; the store and the menu use `cat2.coat`.
-                let stored = if key.as_str() == "coat2" { "cat2.coat" } else { key.as_str() };
-                h.store.set(stored, value.clone());
+                h.store.set(key, value.clone());
             }
             // Clean up the two stray keys written by builds that treated { key, value } as a map.
             if h.store.get("key").is_some() {
@@ -921,9 +850,6 @@ fn on_settings_message(app: &AppHandle, body: &Value) {
             if h.store.get("value").is_some() {
                 h.store.remove("value");
             }
-        }
-        if let Some(second) = changes.iter().find(|(key, _)| key == "secondCat").and_then(|(_, value)| value.as_bool()) {
-            set_second_cat(app, second);
         }
         if changes.iter().any(|(key, _)| key == "privacy" || key == "clickThrough") {
             update_click_targets(app);
@@ -971,20 +897,12 @@ fn run_settings_action(app: &AppHandle, action: &str) {
         "home" => {
             {
                 let mut h = host(app);
-                for key in ["originX", "originY", "cat2.originX", "cat2.originY"] {
+                for key in ["originX", "originY"] {
                     h.store.remove(key);
                 }
             }
             let scale = host(app).settings().scale;
             apply_scale(app, scale, false);
-        }
-        "pomodoro" => {
-            {
-                let mut h = host(app);
-                h.pomodoro = !h.pomodoro;
-            }
-            push_options(app);
-            refresh_menu(app);
         }
         "autostart" => {
             let on = host(app).autostart == Mode::Off;
@@ -993,12 +911,39 @@ fn run_settings_action(app: &AppHandle, action: &str) {
         "admin" => toggle_admin(app),
         "privacyAccess" => {}
         "relaunch" => app.restart(),
-        "update" | "update:check" => {
-            tauri::async_runtime::spawn(check_for_updates(app.clone(), true));
-        }
+        "update" | "update:check" => request_update_check(app),
         "install" | "update:install" => install_update(app),
-        "feed" => open_feed(app),
+        "releases" => open_releases(),
         _ => log(&format!("unknown settings action: {action}")),
+    }
+}
+
+/// PUDDING-FORK[F012] Beta / Pre-release 版本不使用稳定版 updater；`releases/latest` 指向稳定
+/// 通道，检查 beta 会漏掉测试版，或用稳定版覆盖测试版。测试版只提示手动到 Releases 下载。
+fn is_prerelease(version: &str) -> bool {
+    version.split_once('-').is_some()
+}
+
+fn request_update_check(app: &AppHandle) {
+    if is_prerelease(&app.package_info().version.to_string()) {
+        open_releases();
+    } else {
+        tauri::async_runtime::spawn(check_for_updates(app.clone(), true));
+    }
+}
+
+fn open_releases() {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", RELEASES_URL])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new("open").arg(RELEASES_URL).spawn();
     }
 }
 
@@ -1030,12 +975,14 @@ fn upsert_custom(app: &AppHandle, key: &str, item: &Value) {
 fn on_custom_message(app: &AppHandle, body: &Value) {
     if let Some(cat) = body.get("save").filter(|v| v.is_object()) {
         upsert_custom(app, "customCats", cat);
-        push_custom_state(app, None);
+        // Keep the desktop cat live while the editor is open. Calling push_custom_state here
+        // would re-seed the editor and could jump back to the first saved cat.
+        push_options(app);
         refresh_settings_window(app);
     }
     if let Some(board) = body.get("saveBoard").filter(|v| v.is_object()) {
         upsert_custom(app, "customBoards", board);
-        push_custom_state(app, None);
+        push_options(app);
         refresh_settings_window(app);
     }
     if let Some(id) = body.get("remove").and_then(Value::as_str) {
@@ -1106,15 +1053,14 @@ fn toggle(app: &AppHandle, text: &str, key: &str, on: bool) -> tauri::Result<Ite
 }
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let (s, pomodoro, hook_ready, page_failed) = {
+    let (s, hook_ready, page_failed) = {
         let h = host(app);
-        (h.settings(), h.pomodoro, h.hook_ready, h.page_failed)
+        (h.settings(), h.hook_ready, h.page_failed)
     };
     // Same structure and wording as the current KeyCat tray: a short right-click menu,
     // while appearance, habits and system switches live in the settings window.
     let visible = panel(app).and_then(|panel| panel.is_visible().ok()).unwrap_or(false);
     let mut items = vec![
-        check(app, "pomodoro".into(), if pomodoro { "结束番茄钟" } else { "开始番茄钟" }, pomodoro)?,
         action(app, "stats", "今日小结…")?,
         separator(app)?,
         action(app, "settings", "养猫设置…")?,
@@ -1124,7 +1070,6 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         action(app, "visibility", if visible { "隐藏" } else { "显示" })?,
         action(app, "home", "回到右下角")?,
         separator(app)?,
-        action(app, "feed", "投喂罐罐…")?,
         note(app, &format!("Pudding v{}", app.package_info().version.to_string()))?,
     ];
     if !DEV && !hook_ready {
@@ -1182,19 +1127,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             "stats" => open_stats(app),
             "custom" => open_custom(app, None),
             "customBoard" => open_custom(app, Some("board")),
-            "feed" => open_feed(app),
             "record" => js_to(app, PANEL, "cat.record(3)"),
-            "pomodoro" => {
-                {
-                    let mut h = host(app);
-                    h.pomodoro = !h.pomodoro;
-                }
-                push_options(app);
-            }
-            "cat2" => {
-                let on = !host(app).settings().second_cat;
-                set_second_cat(app, on);
-            }
             "autostart" => {
                 let on = host(app).autostart == Mode::Off;
                 set_autostart(app, if on { autostart_mode(app) } else { Mode::Off });
@@ -1203,7 +1136,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             "home" => {
                 {
                     let mut h = host(app);
-                    for key in ["originX", "originY", "cat2.originX", "cat2.originY"] {
+                    for key in ["originX", "originY"] {
                         h.store.remove(key);
                     }
                 }
@@ -1216,9 +1149,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                     let _ = if show { window.show() } else { window.hide() };
                 }
             }
-            "update:check" => {
-                tauri::async_runtime::spawn(check_for_updates(app.clone(), true));
-            }
+            "update:check" => request_update_check(app),
             "update:install" => install_update(app),
             "quit" => app.exit(0),
             _ => {}
@@ -1336,11 +1267,6 @@ fn settings_values(app: &AppHandle) -> Value {
         "volume": s.volume,
         "mouseMirror": s.mouse_mirror,
         "festival": s.festival,
-        "cup": s.cup,
-        "secondCat": s.second_cat,
-        "pairMode": s.pair_mode,
-        "coat2": s.coat2,
-        "pomodoro": h.pomodoro,
     })
 }
 
@@ -1352,6 +1278,7 @@ fn host_state(app: &AppHandle) -> Value {
         UpdateState::Checking => json!({ "state": "checking" }),
         UpdateState::Current => json!({ "state": "current" }),
         UpdateState::Failed => json!({ "state": "failed" }),
+        UpdateState::Manual => json!({ "state": "manual", "url": RELEASES_URL }),
         UpdateState::Idle => json!({ "state": "idle" }),
     };
     json!({
@@ -1390,6 +1317,8 @@ fn refresh_settings_window(app: &AppHandle) {
     push_settings_state(app);
 }
 
+// PUDDING-FORK[F005] 设置窗口固定 555px 宽、仅高度可调；关闭只隐藏，避免重开时重复创建
+// WebView2 导致猫咪和输入监控卡死。
 fn open_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(SETTINGS) {
         let _ = window.show();
@@ -1447,23 +1376,29 @@ fn hide_on_close(window: WebviewWindow) {
 
 fn push_custom_state(app: &AppHandle, tab: Option<&str>) {
     let Some(window) = app.get_webview_window(CUSTOM) else { return };
-    let h = host(app);
-    let s = h.settings();
-    let selected = s.coat.strip_prefix("custom:").map(|id| json!(id));
-    let board = s.keyboard_color.strip_prefix("custom:").map(|id| json!(id));
-    let state = json!({
-        "cats": h.store.get("customCats").cloned().unwrap_or_else(|| json!([])),
-        "selected": selected,
-        "scale": s.scale,
-        "boards": h.store.get("customBoards").cloned().unwrap_or_else(|| json!([])),
-        "board": board,
-        "tab": tab,
-    });
+    let state = {
+        let h = host(app);
+        let s = h.settings();
+        let selected = s.coat.strip_prefix("custom:").map(|id| json!(id));
+        let board = s.keyboard_color.strip_prefix("custom:").map(|id| json!(id));
+        json!({
+            "cats": h.store.get("customCats").cloned().unwrap_or_else(|| json!([])),
+            "selected": selected,
+            "scale": s.scale,
+            "boards": h.store.get("customBoards").cloned().unwrap_or_else(|| json!([])),
+            "board": board,
+            "tab": tab,
+        })
+    };
     let _ = window.eval(format!("window.initCustom && initCustom({state})"));
 }
 
+// PUDDING-FORK[F011] 自定义窗口与设置窗口一致：固定 555px 宽，只允许调整高度。
 fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
     if let Some(window) = app.get_webview_window(CUSTOM) {
+        let _ = window.set_min_size(Some(tauri::PhysicalSize::new(555, 480)));
+        let _ = window.set_max_size(Some(tauri::PhysicalSize::new(555, 10000)));
+        let _ = window.set_resizable(true);
         let _ = window.show();
         let _ = window.set_focus();
         if let Some(tab) = tab {
@@ -1474,39 +1409,35 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
     }
     let built = WebviewWindowBuilder::new(app, CUSTOM, WebviewUrl::App("custom.html".into()))
         .title("Pudding 自定义")
-        .inner_size(960.0, 720.0)
+        .inner_size(555.0, 1111.0)
         .resizable(true)
         .maximizable(false)
+        .visible(false)
         .center()
         .additional_browser_args(BROWSER_ARGS)
         .initialization_script(BRIDGE)
         .on_page_load(move |window, payload| {
-            if payload.event() == PageLoadEvent::Finished {
-                push_custom_state(window.app_handle(), tab);
+            match payload.event() {
+                PageLoadEvent::Started => log("custom page started"),
+                PageLoadEvent::Finished => {
+                    log("custom page loaded");
+                    push_custom_state(window.app_handle(), tab);
+                    let _ = window.set_min_size(Some(tauri::PhysicalSize::new(555, 480)));
+                    let _ = window.set_max_size(Some(tauri::PhysicalSize::new(555, 10000)));
+                    let _ = window.set_resizable(true);
+                    // Show only after the page has painted its first frame. Showing the hidden
+                    // WebView2 as soon as build() returns can leave it white until a resize.
+                    let _ = window.show();
+                    let _ = window.set_size(tauri::PhysicalSize::new(555, 1111));
+                    let _ = window.center();
+                    let _ = window.set_focus();
+                }
             }
         })
         .build();
-    if let Err(error) = built {
-        log(&format!("custom window failed: {error}"));
-    }
-}
-
-fn open_feed(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(FEED) {
-        let _ = window.show();
-        let _ = window.set_focus();
-        return;
-    }
-    let built = WebviewWindowBuilder::new(app, FEED, WebviewUrl::App("feed.html".into()))
-        .title("Pudding 投喂罐罐")
-        .inner_size(720.0, 720.0)
-        .resizable(false)
-        .maximizable(false)
-        .center()
-        .additional_browser_args(BROWSER_ARGS)
-        .build();
-    if let Err(error) = built {
-        log(&format!("feed window failed: {error}"));
+    match built {
+        Ok(window) => hide_on_close(window),
+        Err(error) => log(&format!("custom window failed: {error}")),
     }
 }
 
@@ -1526,6 +1457,7 @@ fn open_stats(app: &AppHandle) {
         .inner_size(380.0, 720.0)
         .resizable(false)
         .maximizable(false)
+        .visible(false)
         .center()
         .additional_browser_args(BROWSER_ARGS)
         .initialization_script(BRIDGE)
@@ -1535,8 +1467,13 @@ fn open_stats(app: &AppHandle) {
             }
         })
         .build();
-    if let Err(error) = built {
-        log(&format!("stats window failed: {error}"));
+    match built {
+        Ok(window) => {
+            let _ = window.show();
+            let _ = window.set_focus();
+            hide_on_close(window);
+        }
+        Err(error) => log(&format!("stats window failed: {error}")),
     }
 }
 
@@ -1670,6 +1607,7 @@ fn set_update(app: &AppHandle, state: UpdateState) {
     };
     if changed {
         refresh_menu(app);
+        refresh_settings_window(app);
     }
 }
 
@@ -1686,14 +1624,17 @@ async fn check_for_updates(app: AppHandle, manual: bool) -> bool {
     if DEV {
         return true;
     }
+    if is_prerelease(&app.package_info().version.to_string()) {
+        set_update(&app, UpdateState::Manual);
+        return false;
+    }
     {
-        let mut h = host(&app);
+        let h = host(&app);
         if matches!(h.update, UpdateState::Checking | UpdateState::Downloading(..) | UpdateState::Ready(_)) {
             return true;
         }
-        h.update = UpdateState::Checking;
     }
-    refresh_menu(&app);
+    set_update(&app, UpdateState::Checking);
     let failed = if manual { UpdateState::Failed } else { UpdateState::Idle };
     let found = match app.updater_builder().timeout(UPDATE_CHECK_TIMEOUT).build() {
         Ok(updater) => updater.check().await,
@@ -1747,6 +1688,8 @@ async fn check_for_updates(app: AppHandle, manual: bool) -> bool {
     }
 }
 
+// PUDDING-FORK[F002] KeyCat 使用 NSIS 安装包和安装式更新；Pudding 是 Windows 单文件绿色版，
+// 这里改为下载新 exe、退出后由批处理脚本替换自身并重启。
 /// Replaces this exe with the downloaded one. Windows locks a running executable, so a small
 /// batch script waits for this process to exit, swaps the file, and starts the new build.
 fn install_update(app: &AppHandle) {
@@ -1816,6 +1759,9 @@ fn stage_portable_update(_version: &str, _bytes: &[u8]) -> Result<(), String> {
 }
 
 fn start_update_checks(app: &AppHandle) {
+    if is_prerelease(&app.package_info().version.to_string()) {
+        return;
+    }
     let app = app.clone();
     thread::spawn(move || {
         const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
@@ -1857,19 +1803,18 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         held: HashMap::new(),
         last_held_check: Instant::now(),
         autostart: if DEV { Mode::Off } else { autostart::current() },
-        update: UpdateState::Idle,
+        update: if is_prerelease(&app.package_info().version.to_string()) {
+            UpdateState::Manual
+        } else {
+            UpdateState::Idle
+        },
         downloaded: None,
-        pomodoro: false,
         page_failed: false,
     }));
     // Without its window Pudding still starts, so the tray menu can say what went wrong.
     if let Err(error) = create_panel(app, PANEL) {
         log(&format!("{PANEL} failed: {error}"));
         host(app).page_failed = true;
-    }
-    let settings = host(app).settings();
-    if settings.second_cat {
-        set_second_cat(app, true);
     }
     TrayIconBuilder::with_id(TRAY)
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
@@ -1879,7 +1824,9 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     start_pump(app);
     // Built after the hook came up, so a failed hook shows in the menu.
     rebuild_menu(app);
-    start_update_checks(app);
+    if !is_prerelease(&app.package_info().version.to_string()) {
+        start_update_checks(app);
+    }
     sync_autostart(app);
     log(&format!("started v{} elevated={}", app.package_info().version, elevate::is_elevated()));
     Ok(())

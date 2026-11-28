@@ -34,6 +34,8 @@ Closes #
 ## 约束检查
 
 - [ ] 没有记录按键内容或新增遥测；如新增网络请求/日志字段，已在下方说明。
+- [ ] 与上游 KeyCat 的差异已登记到 `docs/FORK_NOTES.md`；本地修改处已加 `PUDDING-FORK[Fxxx]` 标记（没有差异可勾选此项并注明）。
+- [ ] 若涉及上游同步，已用 `tools/fork-sync/compare.mjs` 生成 `docs/fork-reports/keycat-vX.Y.Z.md`，并在下方写清移植/暂不移植的决定。
 - [ ] 三端菜单、设置键名、默认值、`cat.options` 接口保持同名（涉及设置项时）。
 - [ ] 可调参数仍只在 `web/tuning.js` 定义。
 - [ ] `web/life.js` 新字段已加入 `DAY_FIELDS`（涉及记忆数据时）。

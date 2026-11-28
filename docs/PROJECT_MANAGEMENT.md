@@ -714,7 +714,7 @@ git push -u origin hotfix/0.1.1
 1. **建标签与 CLA 分支**：按 5.2 在 GitHub Labels 中建好标签；从 `main` 新建 `cla-signatures` 分支，放入 `signatures/cla.json`，初始内容 `{"signedContributors":[]}`。
 2. **建 beta 分支与保护**：从当前 `main` 创建 `beta`；按 4.4 给 `main` 和 `beta` 都加保护规则；`main` 的 Required check 增加 `PR Check / pr-check` 与 `Main PR Guard / only-beta`，`beta` 至少加 `PR Check / pr-check`。
 3. **放模板与 CI**：把本交付包中的 `.github/ISSUE_TEMPLATE/bug.yml`、`config.yml`、`pull_request_template.md`、`CODEOWNERS` 复制到仓库对应位置；把 `extras/pr-check.yml` 复制为 `.github/workflows/pr-check.yml`；把 `extras/main-pr-guard.yml` 复制为 `.github/workflows/main-pr-guard.yml`；用仓库根目录的 `build.yml` 替换 `.github/workflows/build.yml`（已含 beta/stable 通道判断）。
-4. **放文档**：把 `docs/PROJECT_MANAGEMENT.md`、`docs/RELEASE_CHECKLIST.md`、`docs/release-notes/TEMPLATE.md`、`README.md`、`CHANGELOG.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`CONTRIBUTING.md` 复制到仓库对应位置（`README.md` 修正过期分支说明并补贡献入口，`CONTRIBUTING.md` 已改为 beta→main 流程）。
+4. **放文档**：把 `docs/PROJECT_MANAGEMENT.md`、`docs/RELEASE_CHECKLIST.md`、`docs/FORK_NOTES.md`、`docs/UPSTREAM_SYNC.md`、`docs/release-notes/TEMPLATE.md`、`README.md`、`CHANGELOG.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`CONTRIBUTING.md` 复制到仓库对应位置（`README.md` 修正过期分支说明并补贡献入口，`CONTRIBUTING.md` 已改为 beta→main 流程）。
 5. **建 Project**：按 5.5 建看板，打开自动添加到 Inbox。
 6. **建 milestone**：先建 `v0.1.0`，把当前计划内的 Issue 与 PR 挂进去；Issue 按优先级迁入。
 7. **确认 Secrets**：检查 `TAURI_SIGNING_PRIVATE_KEY` 是否存在；在测试 tag 上验证签名链路。
@@ -768,6 +768,8 @@ git branch -r
 - [CHANGELOG.md](../CHANGELOG.md)：版本变更账本
 - [SECURITY.md](../SECURITY.md)：漏洞报告流程
 - [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)：逐项发布检查
+- [FORK_NOTES.md](FORK_NOTES.md)：Pudding 相对 KeyCat 的差异台账与标记规范
+- [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)：KeyCat 新版本对比与选择性移植流程
 - [GitHub Docs：受保护分支](https://docs.github.com/zh/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 - [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)
 - [Semantic Versioning](https://semver.org/lang/zh-CN/)

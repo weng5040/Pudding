@@ -269,6 +269,9 @@ function add(def) {
   M.current = def;
   show();
   send({ [M.msg.save]: def });
+  // Make the cat (or keyboard) we just created the active one, so its colours and
+  // marks show on the desktop immediately while the editor is open.
+  send({ [M.msg.use]: def.id });
 }
 
 $('add').addEventListener('click', () => {
@@ -297,16 +300,16 @@ $('name').addEventListener('input', () => {
   save();
 });
 
-// Picking a colour: from the photo if one is open, else from anywhere on screen where the web view
-// offers an eyedropper (WebView2), else just mark the row so the next photo click fills it.
+// Picking a colour: from the photo if one is open, otherwise open the in-page colour
+// chooser. WebView2 exposes an EyeDropper object, but opening it from a Tauri web view
+// can fail silently (or leave no visible UI), so "取色" must always fall back to the
+// chooser instead of looking dead.
 async function pickFor(key) {
+  if (!M.current) return;
   target = key;
   show();
-  if ($('photo').style.display === 'block' || !window.EyeDropper) return;
-  try {
-    const { sRGBHex } = await new EyeDropper().open();
-    set('colors', key, sRGBHex.toLowerCase());
-  } catch { /* cancelled */ }
+  if ($('photo').style.display === 'block') return;
+  choose(key);
 }
 
 // Choosing a colour by hand: a few common colours for that part, then a hue strip, a square for
@@ -339,6 +342,7 @@ const fromHex = hex => {
 };
 
 function choose(key) {
+  if (!M.current) return;
   open = open === key ? null : key;
   target = key;
   if (open) {
