@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --bg: #f7f2e4; --card: #fffdf7; --text: #2a2722; --muted: #8a8274; --line: #e6dfcd; --accent: #e08a3c; --can: #f0a35a; --lid: #d9762a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #23211d; --card: #2d2a25; --text: #eee8da; --muted: #a59d8d; --line: #3d3932; --accent: #f0a35a; --can: #e9a35c; --lid: #b9773b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 42px 30px 30px; background: var(--bg); color: var(--text); text-align: center;
+    font: 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-user-select: none; user-select: none; }
+  .can { width: 64px; height: 64px; display: block; margin: 0 auto 18px; animation: bob 2.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-4px) rotate(-4deg); } }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  .lead { color: var(--muted); line-height: 1.9; margin: 0 auto; max-width: 360px; }
+  .card { margin: 26px auto 0; max-width: 420px; padding: 22px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; line-height: 1.8; }
+  .how { font-size: 13px; color: var(--accent); font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; }
+  .foot { margin-top: 22px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<svg class="can" viewBox="0 0 48 48" aria-hidden="true">
+  <ellipse cx="24" cy="38" rx="17" ry="5" fill="var(--lid)"/>
+  <rect x="7" y="16" width="34" height="22" fill="var(--can)"/>
+  <ellipse cx="24" cy="16" rx="17" ry="5" fill="var(--lid)"/>
+  <ellipse cx="24" cy="15.4" rx="14" ry="3.6" fill="var(--card)" opacity="0.55"/>
+  <rect x="7" y="22" width="34" height="10" fill="var(--card)"/>
+  <path d="M17 27c3-3.2 8-3.2 11 0-3 3.2-8 3.2-11 0z M28 27l4-3v6z" fill="var(--accent)"/>
+  <circle cx="20" cy="26.3" r="0.9" fill="var(--card)"/>
+</svg>
+<h1>投喂一个罐罐</h1>
+<p class="lead">Pudding 是免费开源的桌面小猫。<br>它陪你打字的时候要是逗你笑了一下，<br>可以给它留一颗 Star。</p>
+<div class="card">
+  <p class="how">项目主页</p>
+  <p><a href="https://github.com/weng5040/Pudding">github.com/weng5040/Pudding</a></p>
+</div>
+<p class="foot">不投也没关系，它照样每天陪着你打字 🐾</p>
+</body>
+</html>

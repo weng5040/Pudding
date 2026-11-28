@@ -1,378 +1,630 @@
-// The 3D 60% keyboard and the mouse in front of the cat.
-// The cat faces the camera, so its keyboard is seen from the far side: the
-// space row is nearest the cat and the user's left-hand keys are on screen right.
 'use strict';
+
 (() => {
-  const { V } = K;
-  const U = 0.15;          // one key unit in world space
-  const CAP = 0.129;       // keycap footprint for a 1u key
-  const ROWS = [
-    [['Escape', 1, 'esc', 'orange'], ['Digit1', 1, '1'], ['Digit2', 1, '2'], ['Digit3', 1, '3'], ['Digit4', 1, '4'],
-     ['Digit5', 1, '5'], ['Digit6', 1, '6'], ['Digit7', 1, '7'], ['Digit8', 1, '8'], ['Digit9', 1, '9'],
-     ['Digit0', 1, '0'], ['Minus', 1, '-'], ['Equal', 1, '='], ['Backspace', 2, '⌫', 'mod']],
-    [['Tab', 1.5, '⇥', 'mod'], ['KeyQ', 1, 'Q'], ['KeyW', 1, 'W'], ['KeyE', 1, 'E'], ['KeyR', 1, 'R'], ['KeyT', 1, 'T'],
-     ['KeyY', 1, 'Y'], ['KeyU', 1, 'U'], ['KeyI', 1, 'I'], ['KeyO', 1, 'O'], ['KeyP', 1, 'P'],
-     ['BracketLeft', 1, '['], ['BracketRight', 1, ']'], ['Backslash', 1.5, '\\', 'mod']],
-    [['CapsLock', 1.75, '⇪', 'mod'], ['KeyA', 1, 'A'], ['KeyS', 1, 'S'], ['KeyD', 1, 'D'], ['KeyF', 1, 'F'],
-     ['KeyG', 1, 'G'], ['KeyH', 1, 'H'], ['KeyJ', 1, 'J'], ['KeyK', 1, 'K'], ['KeyL', 1, 'L'],
-     ['Semicolon', 1, ';'], ['Quote', 1, "'"], ['Enter', 2.25, '⏎', 'orange']],
-    [['ShiftLeft', 2.25, '⇧', 'mod'], ['KeyZ', 1, 'Z'], ['KeyX', 1, 'X'], ['KeyC', 1, 'C'], ['KeyV', 1, 'V'],
-     ['KeyB', 1, 'B'], ['KeyN', 1, 'N'], ['KeyM', 1, 'M'], ['Comma', 1, ','], ['Period', 1, '.'],
-     ['Slash', 1, '/'], ['ShiftRight', 1.75, '⇧', 'mod'], ['ArrowUp', 1, '↑', 'mod']],
-    [['ControlLeft', 1.25, '⌃', 'mod'], ['AltLeft', 1.25, '⌥', 'mod'], ['MetaLeft', 1.25, '⌘', 'mod'],
-     ['Space', 6.25, 'space'], ['MetaRight', 1, '⌘', 'mod'], ['ArrowLeft', 1, '←', 'mod'],
-     ['ArrowDown', 1, '↓', 'mod'], ['ArrowRight', 1, '→', 'mod']],
-  ];
-  // Aliases for keys this board has no cap for.
-  const ALIAS = {
-    Backquote: 'Escape', Delete: 'Backspace', Fn: 'ControlLeft', ControlRight: 'MetaRight',
-    AltRight: 'MetaRight', IntlBackslash: 'ShiftLeft', NumpadEnter: 'Enter', ContextMenu: 'MetaRight',
+  const {
+    V: _0x546437
+  } = K;
+  const _0x29d823 = 0.15;
+  const _0x5eeb5c = 0.129;
+  const _0x56b7c8 = [[["Escape", 1, "esc", "orange"], ["Digit1", 1, "1"], ["Digit2", 1, "2"], ["Digit3", 1, "3"], ["Digit4", 1, "4"], ["Digit5", 1, "5"], ["Digit6", 1, "6"], ["Digit7", 1, "7"], ["Digit8", 1, "8"], ["Digit9", 1, "9"], ["Digit0", 1, "0"], ["Minus", 1, "-"], ["Equal", 1, "="], ["Backspace", 2, "⌫", "mod"]], [["Tab", 1.5, "⇥", "mod"], ["KeyQ", 1, "Q"], ["KeyW", 1, "W"], ["KeyE", 1, "E"], ["KeyR", 1, "R"], ["KeyT", 1, "T"], ["KeyY", 1, "Y"], ["KeyU", 1, "U"], ["KeyI", 1, "I"], ["KeyO", 1, "O"], ["KeyP", 1, "P"], ["BracketLeft", 1, "["], ["BracketRight", 1, "]"], ["Backslash", 1.5, "\\", "mod"]], [["CapsLock", 1.75, "⇪", "mod"], ["KeyA", 1, "A"], ["KeyS", 1, "S"], ["KeyD", 1, "D"], ["KeyF", 1, "F"], ["KeyG", 1, "G"], ["KeyH", 1, "H"], ["KeyJ", 1, "J"], ["KeyK", 1, "K"], ["KeyL", 1, "L"], ["Semicolon", 1, ";"], ["Quote", 1, "'"], ["Enter", 2.25, "⏎", "orange"]], [["ShiftLeft", 2.25, "⇧", "mod"], ["KeyZ", 1, "Z"], ["KeyX", 1, "X"], ["KeyC", 1, "C"], ["KeyV", 1, "V"], ["KeyB", 1, "B"], ["KeyN", 1, "N"], ["KeyM", 1, "M"], ["Comma", 1, ","], ["Period", 1, "."], ["Slash", 1, "/"], ["ShiftRight", 1.75, "⇧", "mod"], ["ArrowUp", 1, "↑", "mod"]], [["ControlLeft", 1.25, "⌃", "mod"], ["AltLeft", 1.25, "⌥", "mod"], ["MetaLeft", 1.25, "⌘", "mod"], ["Space", 6.25, "space"], ["MetaRight", 1, "⌘", "mod"], ["ArrowLeft", 1, "←", "mod"], ["ArrowDown", 1, "↓", "mod"], ["ArrowRight", 1, "→", "mod"]]];
+  const _0x2b0dae = {
+    Backquote: "Escape",
+    Delete: "Backspace",
+    Fn: "ControlLeft",
+    ControlRight: "MetaRight",
+    AltRight: "MetaRight",
+    IntlBackslash: "ShiftLeft",
+    NumpadEnter: "Enter",
+    ContextMenu: "MetaRight",
+    Home: "ArrowLeft",
+    End: "ArrowRight",
+    PageUp: "ArrowUp",
+    PageDown: "ArrowDown",
+    Insert: "Backspace",
+    Help: "Backspace"
   };
-  for (let i = 1; i <= 12; i++) ALIAS['F' + i] = 'Digit' + (i === 10 ? 0 : i === 11 ? 'Minus' : i === 12 ? 'Equal' : i);
-  ALIAS.F11 = 'Minus'; ALIAS.F12 = 'Equal';
-  for (let i = 0; i <= 9; i++) ALIAS['Numpad' + i] = 'Digit' + i;
-  Object.assign(ALIAS, { NumpadAdd: 'Equal', NumpadSubtract: 'Minus', NumpadMultiply: 'Digit8', NumpadDivide: 'Slash', NumpadDecimal: 'Period', NumpadEqual: 'Equal' });
-
-  // Keys the user types with the left hand; the cat presses them with the paw on screen right.
-  const LEFT_HAND = new Set(['Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Tab', 'KeyQ', 'KeyW', 'KeyE',
-    'KeyR', 'KeyT', 'CapsLock', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'ShiftLeft', 'KeyZ', 'KeyX', 'KeyC', 'KeyV',
-    'KeyB', 'ControlLeft', 'AltLeft', 'MetaLeft']);
-
-  const board = new THREE.Group();
-  // A little right of the cat (the mouse takes the left), far edge raised slightly like a real board.
-  board.position.set(0.28, 0.02, 1.0);
-  board.rotation.x = 0.06;
-  K.scene.add(board);
-
-  const W = 15 * U + 0.16, D = 5 * U + 0.16, H = 0.12;
-  function slab(w, d, h, r, color, y) {
-    const s = new THREE.Shape();
-    const x0 = -w / 2, z0 = -d / 2;
-    s.moveTo(x0 + r, z0); s.lineTo(x0 + w - r, z0); s.quadraticCurveTo(x0 + w, z0, x0 + w, z0 + r);
-    s.lineTo(x0 + w, z0 + d - r); s.quadraticCurveTo(x0 + w, z0 + d, x0 + w - r, z0 + d);
-    s.lineTo(x0 + r, z0 + d); s.quadraticCurveTo(x0, z0 + d, x0, z0 + d - r);
-    s.lineTo(x0, z0 + r); s.quadraticCurveTo(x0, z0, x0 + r, z0);
-    const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 6 });
-    g.rotateX(Math.PI / 2);
-    g.translate(0, y + h, 0);
-    return new THREE.Mesh(g, K.flat(color));
+  for (let _0x5563be = 1; _0x5563be <= 12; _0x5563be++) {
+    _0x2b0dae["F" + _0x5563be] = "Digit" + (_0x5563be === 10 ? 0 : _0x5563be === 11 ? "Minus" : _0x5563be === 12 ? "Equal" : _0x5563be);
   }
-  const caseMesh = slab(W, D, H, 0.07, '#252523', 0);
-  const caseRim = slab(W + 0.05, D + 0.05, H + 0.02, 0.09, '#f4f1e6', -0.01);
-  caseRim.material.side = THREE.BackSide;
-  const plate = slab(W - 0.05, D - 0.05, 0.01, 0.05, '#2b2b28', H);
-  board.add(caseRim, caseMesh, plate);
-
-  // A keycap is a 4-sided frustum turned 45°, scaled to the key width: sloped sides, flat top.
-  const capGeo = new THREE.CylinderGeometry(Math.SQRT1_2 * 0.8, Math.SQRT1_2, 1, 4, 1);
-  capGeo.rotateY(Math.PI / 4);
-  capGeo.translate(0, 0.5, 0);
-  const sideMat = K.flat('#e6e3d8'), modSide = K.flat('#cbc7ba'), orangeSide = K.flat('#d39a4e');
-  // A short dark notch at the near edge of each cap, like the gap between rows seen from above.
-  const dotGeo = new THREE.PlaneGeometry(0.014, 0.02);
-  dotGeo.rotateX(-Math.PI / 2);
-  const dotMat = K.flat('#2a2a27');
-  const CAP_H = 0.058;
-  const COLORS = { base: new THREE.Color('#f8f7ef'), mod: new THREE.Color('#e0ddd2'), orange: new THREE.Color('#e9b064') };
-  // Colour schemes for the 键盘颜色 setting: key tops (letters, modifiers, accents), their sides in
-  // the same order, and the case.
-  const THEMES = {
-    cream: { tops: ['#f8f7ef', '#e0ddd2', '#e9b064'], sides: ['#e6e3d8', '#cbc7ba', '#d39a4e'], case: '#252523', plate: '#2b2b28' },
-    dark: { tops: ['#4a4a46', '#383835', '#e9b064'], sides: ['#353532', '#2a2a28', '#c08a42'], case: '#1b1b1a', plate: '#222221' },
-    pink: { tops: ['#fdeef2', '#f6cdd9', '#ee8fb4'], sides: ['#efd5dd', '#e2b2c1', '#d6779d'], case: '#6b3f4e', plate: '#774857' },
-    mint: { tops: ['#eef8f2', '#c9e8d9', '#72c3a1'], sides: ['#d4ebdf', '#aed6c4', '#55a585'], case: '#2f4a40', plate: '#375449' },
+  _0x2b0dae.F11 = "Minus";
+  _0x2b0dae.F12 = "Equal";
+  for (let _0x4ffecf = 0; _0x4ffecf <= 9; _0x4ffecf++) {
+    _0x2b0dae["Numpad" + _0x4ffecf] = "Digit" + _0x4ffecf;
+  }
+  Object.assign(_0x2b0dae, {
+    NumpadAdd: "Equal",
+    NumpadSubtract: "Minus",
+    NumpadMultiply: "Digit8",
+    NumpadDivide: "Slash",
+    NumpadDecimal: "Period",
+    NumpadEqual: "Equal"
+  });
+  const _0x5cce4a = {
+    Backquote: "`",
+    Delete: "⌦",
+    Home: "↖",
+    End: "↘",
+    PageUp: "⇞",
+    PageDown: "⇟",
+    Insert: "ins",
+    Help: "ins",
+    Fn: "fn",
+    ControlRight: "⌃",
+    AltRight: "⌥",
+    NumpadAdd: "+",
+    NumpadSubtract: "-",
+    NumpadMultiply: "*",
+    NumpadDivide: "/"
   };
-  const HIT = new THREE.Color('#b9d84f');
-  const keys = new Map();
-  ROWS.forEach((row, r) => {
-    let u = 0;
-    for (const [code, width, label, kind = 'base'] of row) {
-      const cx = u + width / 2;
-      u += width;
-      // user space → world: mirrored left/right, number row towards the camera.
-      const x = (7.5 - cx) * U, z = (r - 2) * -U;
-      const top = new THREE.MeshBasicMaterial({ color: COLORS[kind].clone() });
-      const side = kind === 'mod' ? modSide : kind === 'orange' ? orangeSide : sideMat;
-      const cap = new THREE.Mesh(capGeo, [side, top, K.flat('#1f1f1d')]);
-      cap.scale.set(width * U - (U - CAP), CAP_H, CAP);
-      const holder = new THREE.Group();
-      holder.position.set(x, H + 0.01, z);
-      const dot = new THREE.Mesh(dotGeo, dotMat);
-      dot.position.set(0, CAP_H + 0.001, -CAP * 0.36);
-      holder.add(cap, dot);
-      board.add(holder);
-      keys.set(code, { code, label, holder, top, base: COLORS[kind], x, z, down: false, glow: 0, depth: 0, weight: 0 });
+  const _0x3ec850 = new Set(["Escape", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "ShiftLeft", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "ControlLeft", "AltLeft", "MetaLeft"]);
+  const _0x5e7f43 = new THREE.Group();
+  _0x5e7f43.position.set(0.28, 0.02, 1);
+  _0x5e7f43.rotation.x = 0.06;
+  K.scene.add(_0x5e7f43);
+  const _0x23dde4 = _0x29d823 * 15 + 0.16;
+  const _0x1f6d1d = _0x29d823 * 5 + 0.16;
+  const _0x3984ee = 0.12;
+  function _0x1eff6d(_0x3a911c, _0x12718f, _0x427c75, _0x37457c, _0x312604, _0x236430) {
+    const _0x2ca072 = new THREE.Shape();
+    const _0xf545a8 = -_0x3a911c / 2;
+    const _0x29acd1 = -_0x12718f / 2;
+    _0x2ca072.moveTo(_0xf545a8 + _0x37457c, _0x29acd1);
+    _0x2ca072.lineTo(_0xf545a8 + _0x3a911c - _0x37457c, _0x29acd1);
+    _0x2ca072.quadraticCurveTo(_0xf545a8 + _0x3a911c, _0x29acd1, _0xf545a8 + _0x3a911c, _0x29acd1 + _0x37457c);
+    _0x2ca072.lineTo(_0xf545a8 + _0x3a911c, _0x29acd1 + _0x12718f - _0x37457c);
+    _0x2ca072.quadraticCurveTo(_0xf545a8 + _0x3a911c, _0x29acd1 + _0x12718f, _0xf545a8 + _0x3a911c - _0x37457c, _0x29acd1 + _0x12718f);
+    _0x2ca072.lineTo(_0xf545a8 + _0x37457c, _0x29acd1 + _0x12718f);
+    _0x2ca072.quadraticCurveTo(_0xf545a8, _0x29acd1 + _0x12718f, _0xf545a8, _0x29acd1 + _0x12718f - _0x37457c);
+    _0x2ca072.lineTo(_0xf545a8, _0x29acd1 + _0x37457c);
+    _0x2ca072.quadraticCurveTo(_0xf545a8, _0x29acd1, _0xf545a8 + _0x37457c, _0x29acd1);
+    const _0x40cf02 = new THREE.ExtrudeGeometry(_0x2ca072, {
+      depth: _0x427c75,
+      bevelEnabled: false,
+      curveSegments: 6
+    });
+    _0x40cf02.rotateX(Math.PI / 2);
+    _0x40cf02.translate(0, _0x236430 + _0x427c75, 0);
+    return new THREE.Mesh(_0x40cf02, K.flat(_0x312604));
+  }
+  const _0x5e6621 = _0x1eff6d(_0x23dde4, _0x1f6d1d, _0x3984ee, 0.07, "#252523", 0);
+  const _0x434337 = _0x1eff6d(_0x23dde4 + 0.05, _0x1f6d1d + 0.05, _0x3984ee + 0.02, 0.09, "#f4f1e6", -0.01);
+  _0x434337.material.side = THREE.BackSide;
+  const _0x59fdeb = _0x1eff6d(_0x23dde4 - 0.05, _0x1f6d1d - 0.05, 0.01, 0.05, "#2b2b28", _0x3984ee);
+  _0x5e7f43.add(_0x434337, _0x5e6621, _0x59fdeb);
+  const _0x11118e = new Map();
+  function _0x52e06d(_0x16c0f7) {
+    if (!_0x11118e.has(_0x16c0f7)) {
+      const _0x40fd5d = new THREE.CylinderGeometry(Math.SQRT1_2 * 0.8, Math.SQRT1_2, 1, 4, 1);
+      _0x40fd5d.rotateY(Math.PI / 4);
+      _0x40fd5d.translate(0, 0.5, 0);
+      const _0x2aec66 = _0x40fd5d.attributes.position;
+      for (let _0x31bd04 = 0; _0x31bd04 < _0x2aec66.count; _0x31bd04++) {
+        _0x2aec66.setX(_0x31bd04, _0x2aec66.getX(_0x31bd04) + Math.sign(_0x2aec66.getX(_0x31bd04)) * (_0x16c0f7 - 1) / 2);
+      }
+      _0x11118e.set(_0x16c0f7, _0x40fd5d);
+    }
+    return _0x11118e.get(_0x16c0f7);
+  }
+  const _0x5ee6ce = K.flat("#e6e3d8");
+  const _0x444c06 = K.flat("#cbc7ba");
+  const _0x4cf542 = K.flat("#d39a4e");
+  const _0x986232 = new THREE.PlaneGeometry(0.014, 0.02);
+  _0x986232.rotateX(-Math.PI / 2);
+  const _0x9249bb = K.flat("#2a2a27");
+  const _0x58cf74 = 0.058;
+  const _0x4f3a31 = {
+    base: new THREE.Color("#f8f7ef"),
+    mod: new THREE.Color("#e0ddd2"),
+    orange: new THREE.Color("#e9b064")
+  };
+  const _0x1f3453 = {
+    cream: {
+      tops: ["#f8f7ef", "#e0ddd2", "#e9b064"],
+      sides: ["#e6e3d8", "#cbc7ba", "#d39a4e"],
+      case: "#252523",
+      plate: "#2b2b28"
+    },
+    dark: {
+      tops: ["#4a4a46", "#383835", "#e9b064"],
+      sides: ["#353532", "#2a2a28", "#c08a42"],
+      case: "#1b1b1a",
+      plate: "#222221"
+    },
+    pink: {
+      tops: ["#fdeef2", "#f6cdd9", "#ee8fb4"],
+      sides: ["#efd5dd", "#e2b2c1", "#d6779d"],
+      case: "#6b3f4e",
+      plate: "#774857"
+    },
+    mint: {
+      tops: ["#eef8f2", "#c9e8d9", "#72c3a1"],
+      sides: ["#d4ebdf", "#aed6c4", "#55a585"],
+      case: "#2f4a40",
+      plate: "#375449"
+    }
+  };
+  const _0x2be986 = new THREE.Color("#b9d84f");
+  const _0x12f97c = new Map();
+  _0x56b7c8.forEach((_0x5d33c5, _0x545b56) => {
+    let _0x1177b6 = 0;
+    for (const [_0xb6c733, _0x39447b, _0x2e5449, _0x196e6c = "base"] of _0x5d33c5) {
+      const _0x3ceed0 = _0x1177b6 + _0x39447b / 2;
+      _0x1177b6 += _0x39447b;
+      const _0x259bb6 = (7.5 - _0x3ceed0) * _0x29d823;
+      const _0x5d4721 = (_0x545b56 - 2) * -_0x29d823;
+      const _0x28c94f = new THREE.MeshBasicMaterial({
+        color: _0x4f3a31[_0x196e6c].clone()
+      });
+      const _0x17baa4 = _0x196e6c === "mod" ? _0x444c06 : _0x196e6c === "orange" ? _0x4cf542 : _0x5ee6ce;
+      const _0x3bfd4e = new THREE.Mesh(_0x52e06d((_0x39447b * _0x29d823 - (_0x29d823 - _0x5eeb5c)) / _0x5eeb5c), [_0x17baa4, _0x28c94f, K.flat("#1f1f1d")]);
+      _0x3bfd4e.scale.set(_0x5eeb5c, _0x58cf74, _0x5eeb5c);
+      const _0x36deb5 = new THREE.Group();
+      _0x36deb5.position.set(_0x259bb6, _0x3984ee + 0.01, _0x5d4721);
+      const _0x51034b = new THREE.Mesh(_0x986232, _0x9249bb);
+      _0x51034b.position.set(0, _0x58cf74 + 0.001, -_0x5eeb5c * 0.36);
+      _0x36deb5.add(_0x3bfd4e, _0x51034b);
+      _0x5e7f43.add(_0x36deb5);
+      _0x12f97c.set(_0xb6c733, {
+        code: _0xb6c733,
+        label: _0x2e5449,
+        holder: _0x36deb5,
+        top: _0x28c94f,
+        base: _0x4f3a31[_0x196e6c],
+        x: _0x259bb6,
+        z: _0x5d4721,
+        down: false,
+        glow: 0,
+        depth: 0,
+        weight: 0
+      });
     }
   });
-
-  const world = new THREE.Vector3();
+  const _0x4f6331 = new THREE.Vector3();
   K.keyboard = {
-    group: board,
-    releaseAll() { for (const key of keys.values()) { key.down = false; key.weight = 0; } },
-    // A cat lying on the board pushes the keys under it in a little, without lighting them up:
-    // every key within `half` of world x `cx` (`half` 0 lets them all back up), and any key under
-    // one of `points` (paws standing on it).
-    weigh(cx, half, points = []) {
-      for (const key of keys.values()) {
-        const x = key.x + board.position.x, z = key.z + board.position.z;
-        key.weight = Math.abs(x - cx) < half || points.some(p => Math.abs(p.x - x) < 0.1 && Math.abs(p.z - z) < 0.09) ? 1 : 0;
+    group: _0x5e7f43,
+    releaseAll() {
+      for (const _0x1ba9f3 of _0x12f97c.values()) {
+        _0x1ba9f3.down = false;
+        _0x1ba9f3.weight = 0;
       }
     },
-    setTheme(name) {
-      const th = THEMES[name] || THEMES.cream;
-      ['base', 'mod', 'orange'].forEach((kind, i) => COLORS[kind].set(th.tops[i]));
-      [sideMat, modSide, orangeSide].forEach((m, i) => m.color.set(th.sides[i]));
-      caseMesh.material.color.set(th.case);
-      plate.material.color.set(th.plate);
-      for (const key of keys.values()) key.top.color.copy(key.base).lerp(HIT, key.glow);
+    weigh(_0x445cae, _0x50a36e, _0x113878 = []) {
+      for (const _0x1fc68f of _0x12f97c.values()) {
+        const _0x48bc7e = _0x1fc68f.x + _0x5e7f43.position.x;
+        const _0x211b9e = _0x1fc68f.z + _0x5e7f43.position.z;
+        _0x1fc68f.weight = Math.abs(_0x48bc7e - _0x445cae) < _0x50a36e || _0x113878.some(_0x4d1f91 => Math.abs(_0x4d1f91.x - _0x48bc7e) < 0.1 && Math.abs(_0x4d1f91.z - _0x211b9e) < 0.09) ? 1 : 0;
+      }
+    },
+    setTheme(_0x12bcf3, _0x2f879f) {
+      const _0x385430 = _0x2f879f || _0x1f3453[_0x12bcf3] || K.boardThemes && K.boardThemes[_0x12bcf3] || _0x1f3453.cream;
+      ["base", "mod", "orange"].forEach((_0x318dee, _0x54be88) => _0x4f3a31[_0x318dee].set(_0x385430.tops[_0x54be88]));
+      [_0x5ee6ce, _0x444c06, _0x4cf542].forEach((_0x265f7a, _0x4f89b3) => _0x265f7a.color.set(_0x385430.sides[_0x4f89b3]));
+      _0x5e6621.material.color.set(_0x385430.case);
+      _0x59fdeb.material.color.set(_0x385430.plate);
+      _0x2be986.set(_0x385430.hit || "#b9d84f");
+      K.mouseProp.setColors(_0x385430.mouse);
+      K.cup.setColors(_0x385430.cup);
+      if (K.boardDecor) {
+        K.boardDecor(_0x12bcf3);
+      }
+      for (const _0x11363b of _0x12f97c.values()) {
+        _0x11363b.top.color.copy(_0x11363b.base).lerp(_0x2be986, _0x11363b.glow);
+      }
     },
     randomLetter() {
-      const letters = [...keys.values()].filter(k => /^Key[A-Z]$/.test(k.code));
-      return letters[Math.floor(Math.random() * letters.length)];
+      const _0xa15354 = [..._0x12f97c.values()].filter(_0x153d1a => /^Key[A-Z]$/.test(_0x153d1a.code));
+      return _0xa15354[Math.floor(Math.random() * _0xa15354.length)];
     },
-    hitMeshes: [caseMesh, plate],
-    // World height of the tops of the keys at (x, z), weighed down, falling away to the desk past
-    // the edges of the board: what a cat lying here rests on.
-    surfaceAt(x, z) {
-      const lx = x - board.position.x, lz = z - board.position.z;
-      const out = Math.max(Math.abs(lx) - W / 2, Math.abs(lz) - D / 2);
-      const top = board.position.y + H + 0.01 + CAP_H - 0.024 - lz * Math.sin(board.rotation.x);
-      return K.mix(top, board.position.y, K.smooth(-0.02, 0.06, out));
+    hitMeshes: [_0x5e6621, _0x59fdeb],
+    size: {
+      W: _0x23dde4,
+      D: _0x1f6d1d,
+      H: _0x3984ee,
+      CAP_H: _0x58cf74
     },
-    resolve(code) { return keys.get(code) || keys.get(ALIAS[code]) || null; },
-    leftHand: code => LEFT_HAND.has(ALIAS[code] || code),
-    // World-space top centre of a key, including how far it is pushed in.
-    keyTop(key, out = world) {
-      board.updateMatrixWorld();
-      return out.set(key.x, H + 0.01 + CAP_H - key.depth, key.z).applyMatrix4(board.matrixWorld);
+    capHolder: _0x2bdc18 => _0x12f97c.get(_0x2bdc18).holder,
+    surfaceAt(_0x1bc171, _0x4cf034) {
+      const _0x5beab9 = _0x1bc171 - _0x5e7f43.position.x;
+      const _0x451f59 = _0x4cf034 - _0x5e7f43.position.z;
+      const _0x1b1e4d = Math.max(Math.abs(_0x5beab9) - _0x23dde4 / 2, Math.abs(_0x451f59) - _0x1f6d1d / 2);
+      const _0x5a2a91 = _0x5e7f43.position.y + _0x3984ee + 0.01 + _0x58cf74 - 0.024 - _0x451f59 * Math.sin(_0x5e7f43.rotation.x);
+      return K.mix(_0x5a2a91, _0x5e7f43.position.y, K.smooth(-0.02, 0.06, _0x1b1e4d));
     },
-    update(dt) {
-      for (const key of keys.values()) {
-        const depthTarget = Math.max(key.down ? 0.032 : 0, 0.024 * key.weight);
-        key.depth += (depthTarget - key.depth) * K.approach(key.down ? 60 : 24, dt);
-        key.glow += ((key.down ? 1 : 0) - key.glow) * K.approach(key.down ? 40 : 5, dt);
-        key.holder.position.y = H + 0.01 - key.depth;
-        key.top.color.copy(key.base).lerp(HIT, key.glow);
+    resolve(_0x5ad08f) {
+      return _0x12f97c.get(_0x5ad08f) || _0x12f97c.get(_0x2b0dae[_0x5ad08f]) || null;
+    },
+    leftHand: _0x362078 => _0x3ec850.has(_0x2b0dae[_0x362078] || _0x362078),
+    label(_0x400385) {
+      return _0x5cce4a[_0x400385] || (/^F\d+$/.test(_0x400385) ? _0x400385 : this.resolve(_0x400385).label);
+    },
+    keyTop(_0x1b3d54, _0x45f1e2 = _0x4f6331) {
+      _0x5e7f43.updateMatrixWorld();
+      return _0x45f1e2.set(_0x1b3d54.x, _0x3984ee + 0.01 + _0x58cf74 - _0x1b3d54.depth, _0x1b3d54.z).applyMatrix4(_0x5e7f43.matrixWorld);
+    },
+    update(_0x50bb71) {
+      for (const _0x576c16 of _0x12f97c.values()) {
+        const _0x4dbc1f = Math.max(_0x576c16.down ? 0.032 : 0, _0x576c16.weight * 0.024);
+        _0x576c16.depth += (_0x4dbc1f - _0x576c16.depth) * K.approach(_0x576c16.down ? 60 : 24, _0x50bb71);
+        _0x576c16.glow += ((_0x576c16.down ? 1 : 0) - _0x576c16.glow) * K.approach(_0x576c16.down ? 40 : 5, _0x50bb71);
+        _0x576c16.holder.position.y = _0x3984ee + 0.01 - _0x576c16.depth;
+        _0x576c16.top.color.copy(_0x576c16.base).lerp(_0x2be986, _0x576c16.glow);
       }
-    },
-  };
-
-  // Mouse: a chubby white computer mouse lying on the desk, buttons and wheel at the front
-  // (towards the viewer, the way the cat holds it), palm hump at the back under the cat's paw,
-  // a dark sticker outline, and a cable trailing off to the side.
-  const mouse = new THREE.Group();
-  const MOUSE_HOME = V(-1.2, 0.02, 0.96);
-  mouse.position.copy(MOUSE_HOME);
-  // How far the mouse may slide right before its outline (0.19 from its centre, click squash
-  // included) would touch the keyboard's cream edge.
-  const MOUSE_ROOM = board.position.x - (W + 0.05) / 2 - 0.19 - MOUSE_HOME.x;
-  const shape = new THREE.Group();
-  shape.rotation.y = -0.18;
-  mouse.add(shape);
-  const MW = 0.145, MH = 0.1, ML = 0.21;
-  const domeGeo = new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2);
-  {
-    // Egg in plan (fuller at the back), highest just behind the middle, with a little side shading.
-    const q = domeGeo.attributes.position, colors = [];
-    const top = new THREE.Color('#fbfbf3'), side = new THREE.Color('#dedad0'), c = new THREE.Color();
-    for (let i = 0; i < q.count; i++) {
-      const x = q.getX(i), y = q.getY(i), z = q.getZ(i);
-      q.setXYZ(i, x * (1 - 0.14 * z), y * (1 - 0.18 * z), z);
-      c.copy(side).lerp(top, K.smooth(0.15, 0.75, y));
-      colors.push(c.r, c.g, c.b);
     }
-    domeGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  }
-  // 3D style shades the sides from the vertex colours; 2D is one flat tone.
-  const bodyMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' });
-  const dome = new THREE.Mesh(domeGeo, bodyMat);
-  dome.scale.set(MW, MH, ML);
-  const shell = (color, grow, order) => {
-    const m = new THREE.Mesh(domeGeo, K.back(color));
-    m.scale.set(MW + grow, MH + grow, ML + grow);
-    m.position.y = -grow * 0.3;
-    m.renderOrder = order;
-    return m;
   };
-  // Seam between the two buttons along the front half, and the scroll wheel in it.
-  const onTop = (x, z) => MH * (1 - 0.18 * z / ML) * Math.sqrt(Math.max(0, 1 - (x / (MW * (1 - 0.14 * z / ML))) ** 2 - (z / ML) ** 2));
-  const seam = new K.TaperTube(12, 4, new THREE.MeshBasicMaterial({ color: '#2a2a27', depthTest: false }), 6);
-  seam.update((t, out) => { const z = K.mix(ML * 0.02, ML * 0.95, t); return out.set(0, onTop(0, z) + 0.002, z); }, () => 0.0045);
-  const wheel = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: '#e9a94f', depthTest: false }));
-  wheel.scale.set(0.016, 0.012, 0.03);
-  wheel.position.set(0, onTop(0, ML * 0.5) + 0.004, ML * 0.5);
-  wheel.renderOrder = 7;
-  // The left button lights up on a click, like the keys do.
-  const buttonGeo = new THREE.CircleGeometry(1, 24, 0, Math.PI / 2);
-  buttonGeo.rotateX(Math.PI / 2);
-  const buttonMat = new THREE.MeshBasicMaterial({ color: '#b9d84f', transparent: true, opacity: 0, depthTest: false });
-  const button = new THREE.Mesh(buttonGeo, buttonMat);
-  button.scale.set(MW * 0.78, 1, ML * 0.82);
-  button.position.set(0.004, onTop(0.04, ML * 0.4) + 0.001, ML * 0.08);
-  button.renderOrder = 5;
-  shape.add(shell('#f4f1e6', 0.03, -2), shell('#1d1d1b', 0.013, -1), dome, button, seam.mesh, wheel);
-  // Each click sends a ring out across the desk from under the mouse, in the keys' lit green.
-  const rippleMat = new THREE.MeshBasicMaterial({ color: '#b9d84f', transparent: true, opacity: 0, depthWrite: false });
-  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), rippleMat);
-  ripple.position.y = 0.004;
-  ripple.renderOrder = -3;
-  ripple.visible = false;
-  mouse.add(ripple);
-  K.scene.add(mouse);
-  const bodyWhite = new THREE.Color('#ffffff'), bodyFlat = new THREE.Color('#f8f7f0'), bodyLit = new THREE.Color('#dff09a');
-  // Cable: leaves the front of the mouse and curls away to the left, off the desk.
-  const cable = new K.TaperTube(24, 6, K.flat('#2a2a27'), 1);
-  K.scene.add(cable.mesh);
-  const cableStart = V(0, 0, 0), cableEnd = V(-1.6, 0.02, 1.7), cableMid = V(0, 0, 0);
-  const faceTop = V(0, 0, 0);
+  const _0x100dc0 = new THREE.Group();
+  const _0x5d9fd7 = _0x546437(-1.2, 0.02, 0.96);
+  _0x100dc0.position.copy(_0x5d9fd7);
+  const _0x1102ba = _0x5e7f43.position.x - (_0x23dde4 + 0.05) / 2 - 0.19 - _0x5d9fd7.x;
+  const _0x2b9ff8 = new THREE.Group();
+  _0x2b9ff8.rotation.y = -0.18;
+  _0x100dc0.add(_0x2b9ff8);
+  const _0x26b14a = 0.145;
+  const _0x4b9b80 = 0.1;
+  const _0x30ff1c = 0.21;
+  const _0x3ec8d7 = new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2);
+  {
+    const _0xbbc446 = _0x3ec8d7.attributes.position;
+    const _0x396cbf = [];
+    const _0x459252 = new THREE.Color("#fbfbf3");
+    const _0x22be58 = new THREE.Color("#dedad0");
+    const _0x2383bf = new THREE.Color();
+    for (let _0x2e3de5 = 0; _0x2e3de5 < _0xbbc446.count; _0x2e3de5++) {
+      const _0x1208ee = _0xbbc446.getX(_0x2e3de5);
+      const _0xd03cf2 = _0xbbc446.getY(_0x2e3de5);
+      const _0x42783b = _0xbbc446.getZ(_0x2e3de5);
+      _0xbbc446.setXYZ(_0x2e3de5, _0x1208ee * (1 - _0x42783b * 0.14), _0xd03cf2 * (1 - _0x42783b * 0.18), _0x42783b);
+      _0x2383bf.copy(_0x22be58).lerp(_0x459252, K.smooth(0.15, 0.75, _0xd03cf2));
+      _0x396cbf.push(_0x2383bf.r, _0x2383bf.g, _0x2383bf.b);
+    }
+    _0x3ec8d7.setAttribute("color", new THREE.Float32BufferAttribute(_0x396cbf, 3));
+  }
+  const _0x138ed5 = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    color: "#ffffff"
+  });
+  const _0x32a674 = new THREE.Mesh(_0x3ec8d7, _0x138ed5);
+  _0x32a674.scale.set(_0x26b14a, _0x4b9b80, _0x30ff1c);
+  const _0xede778 = (_0x307d9d, _0x51c2e9, _0x4ab185) => {
+    const _0x344edd = new THREE.Mesh(_0x3ec8d7, K.back(_0x307d9d));
+    _0x344edd.scale.set(_0x26b14a + _0x51c2e9, _0x4b9b80 + _0x51c2e9, _0x30ff1c + _0x51c2e9);
+    _0x344edd.position.y = -_0x51c2e9 * 0.3;
+    _0x344edd.renderOrder = _0x4ab185;
+    return _0x344edd;
+  };
+  const _0x125377 = (_0x13e2ea, _0x2ae6e0) => _0x4b9b80 * (1 - _0x2ae6e0 * 0.18 / _0x30ff1c) * Math.sqrt(Math.max(0, 1 - (_0x13e2ea / (_0x26b14a * (1 - _0x2ae6e0 * 0.14 / _0x30ff1c))) ** 2 - (_0x2ae6e0 / _0x30ff1c) ** 2));
+  const _0x45dd0e = new K.TaperTube(12, 4, new THREE.MeshBasicMaterial({
+    color: "#2a2a27",
+    depthTest: false
+  }), 6);
+  _0x45dd0e.update((_0x3607ec, _0xa0db00) => {
+    const _0x4f8d26 = K.mix(_0x30ff1c * 0.02, _0x30ff1c * 0.95, _0x3607ec);
+    return _0xa0db00.set(0, _0x125377(0, _0x4f8d26) + 0.002, _0x4f8d26);
+  }, () => 0.0045);
+  const _0x179230 = new THREE.MeshBasicMaterial({
+    color: "#e9a94f",
+    depthTest: false
+  });
+  const _0x1b1795 = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), _0x179230);
+  const _0x56ebe2 = _0x546437(0.016, 0.012, 0.03);
+  _0x1b1795.scale.copy(_0x56ebe2);
+  _0x1b1795.position.set(0, _0x125377(0, _0x30ff1c * 0.5) + 0.004, _0x30ff1c * 0.5);
+  _0x1b1795.renderOrder = 7;
+  const _0x46df6b = new THREE.MeshBasicMaterial({
+    color: "#5d3a10",
+    transparent: true,
+    opacity: 0,
+    depthTest: false
+  });
+  const _0x56ce16 = [0, 1, 2].map(() => {
+    const _0x35ad0a = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 4), _0x46df6b);
+    _0x35ad0a.renderOrder = 8;
+    return _0x35ad0a;
+  });
+  const _0x521157 = (_0x197681, _0x4717e9) => {
+    const _0x17b763 = new THREE.CircleGeometry(1, 24, _0x197681, Math.PI / 2);
+    _0x17b763.rotateX(Math.PI / 2);
+    const _0xd8a2a1 = new THREE.Mesh(_0x17b763, new THREE.MeshBasicMaterial({
+      color: "#9cc63a",
+      transparent: true,
+      opacity: 0,
+      depthTest: false,
+      side: THREE.DoubleSide
+    }));
+    _0xd8a2a1.scale.set(_0x26b14a * 0.78, 1, _0x30ff1c * 0.82);
+    _0xd8a2a1.position.set(_0x4717e9, _0x125377(0.04, _0x30ff1c * 0.4) + 0.001, _0x30ff1c * 0.08);
+    _0xd8a2a1.renderOrder = 5;
+    return _0xd8a2a1;
+  };
+  const _0x499123 = {
+    left: _0x521157(0, 0.004),
+    right: _0x521157(Math.PI / 2, -0.004)
+  };
+  const _0x3319aa = new THREE.Group();
+  _0x2b9ff8.add(_0xede778("#f4f1e6", 0.03, -2), _0xede778("#1d1d1b", 0.013, -1), _0x32a674, _0x499123.left, _0x499123.right, _0x45dd0e.mesh, _0x1b1795, ..._0x56ce16, _0x3319aa);
+  const _0x31d489 = new THREE.MeshBasicMaterial({
+    color: "#b9d84f",
+    transparent: true,
+    opacity: 0,
+    depthWrite: false
+  });
+  const _0x427b14 = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), _0x31d489);
+  _0x427b14.position.y = 0.004;
+  _0x427b14.renderOrder = -3;
+  _0x427b14.visible = false;
+  _0x100dc0.add(_0x427b14);
+  K.scene.add(_0x100dc0);
+  const _0x2530a5 = new THREE.Color("#ffffff");
+  const _0x29582a = new THREE.Color("#f8f7f0");
+  const _0x492e6d = new THREE.Color("#dff09a");
+  const _0x36d168 = new THREE.Color("#e9a94f");
+  const _0x1ef3e7 = new THREE.Color("#b9d84f");
+  const _0x2bf9ab = {
+    white: "#ffffff",
+    body: "#f8f7f0",
+    lit: "#dff09a",
+    wheel: "#e9a94f",
+    cable: "#2a2a27",
+    hit: "#b9d84f",
+    button: "#9cc63a"
+  };
+  const _0x4451c0 = new K.TaperTube(24, 6, K.flat("#2a2a27"), 1);
+  K.scene.add(_0x4451c0.mesh);
+  const _0x2ef9cf = _0x546437(0, 0, 0);
+  const _0x1f0b50 = _0x546437(-1.6, 0.02, 1.7);
+  const _0xf1341d = _0x546437(0, 0, 0);
+  const _0x4647a4 = _0x546437(0, 0, 0);
   K.mouseProp = {
-    group: mouse,
-    home: MOUSE_HOME,
-    hitMeshes: [dome],
-    offset: V(0, 0, 0),
-    kick: V(0, 0, 0),
+    group: _0x100dc0,
+    home: _0x5d9fd7,
+    hitMeshes: [_0x32a674],
+    offset: _0x546437(0, 0, 0),
+    kick: _0x546437(0, 0, 0),
     pressed: 0,
+    lit: {
+      left: 0,
+      right: 0,
+      other: 0
+    },
+    turn: 0,
+    turning: 0,
     rippleAge: 1,
     flat: true,
-    // The disc follows the real mouse with a little lag and slides back home when let go.
-    follow: new K.Spring(V(0, 0, 0), 4, 0.75),
-    update(dt, down) {
-      this.kick.multiplyScalar(1 - K.approach(3, dt));
-      this.offset.copy(this.follow.step(this.kick, dt));
-      // Rightward travel eases off as it nears the keyboard instead of running into it.
-      if (this.offset.x > 0) this.offset.x = MOUSE_ROOM * Math.tanh(this.offset.x / MOUSE_ROOM);
-      mouse.position.copy(MOUSE_HOME).add(this.offset);
-      this.pressed += ((down ? 1 : 0) - this.pressed) * K.approach(30, dt);
-      buttonMat.opacity = this.pressed;
-      // A click squashes the mouse down under the paw and tints it green, like a lit key.
-      shape.scale.set(1 + 0.06 * this.pressed, 1 - 0.2 * this.pressed, 1 + 0.03 * this.pressed);
-      bodyMat.color.copy(this.flat ? bodyFlat : bodyWhite).lerp(bodyLit, 0.75 * this.pressed);
-      this.rippleAge = Math.min(1, this.rippleAge + dt / 0.45);
-      ripple.visible = this.rippleAge < 1 && mouse.visible;
-      if (ripple.visible) {
-        const u = this.rippleAge;
-        ripple.scale.setScalar(K.mix(0.2, 0.4, 1 - (1 - u) ** 2));
-        rippleMat.opacity = 0.85 * (1 - u);
+    follow: new K.Spring(_0x546437(0, 0, 0), 4, 0.75),
+    update(_0x375c91, _0x4c33fa) {
+      this.kick.multiplyScalar(1 - K.approach(3, _0x375c91));
+      this.offset.copy(this.follow.step(this.kick, _0x375c91));
+      if (this.offset.x > 0) {
+        this.offset.x = _0x1102ba * Math.tanh(this.offset.x / _0x1102ba);
       }
-      // The cable hangs from the front of the mouse and sags on its way off the desk.
-      mouse.updateMatrixWorld();
-      cableStart.set(0, MH * 0.25, ML * 0.98).applyMatrix4(shape.matrixWorld);
-      cableMid.set((cableStart.x + cableEnd.x) / 2 + 0.1, 0.02, (cableStart.z + cableEnd.z) / 2 + 0.12);
-      cable.update((t, o) => o.set(
-        (1 - t) ** 2 * cableStart.x + 2 * (1 - t) * t * cableMid.x + t * t * cableEnd.x,
-        (1 - t) ** 2 * cableStart.y + 2 * (1 - t) * t * cableMid.y + t * t * cableEnd.y,
-        (1 - t) ** 2 * cableStart.z + 2 * (1 - t) * t * cableMid.z + t * t * cableEnd.z), () => 0.011);
+      _0x100dc0.position.copy(_0x5d9fd7).add(this.offset);
+      const _0x3d510b = _0x4c33fa.left || _0x4c33fa.right || _0x4c33fa.other;
+      this.pressed += ((_0x3d510b ? 1 : 0) - this.pressed) * K.approach(30, _0x375c91);
+      for (const _0x29fcf6 of ["left", "right", "other"]) {
+        this.lit[_0x29fcf6] += ((_0x4c33fa[_0x29fcf6] ? 1 : 0) - this.lit[_0x29fcf6]) * K.approach(30, _0x375c91);
+      }
+      _0x499123.left.material.opacity = this.lit.left;
+      _0x499123.right.material.opacity = this.lit.right;
+      _0x2b9ff8.rotation.z = (this.lit.right - this.lit.left) * 0.12;
+      this.turning = Math.max(0, this.turning - _0x375c91 / 0.5);
+      const _0xdfd67a = Math.max(this.lit.other, this.turning);
+      _0x179230.color.copy(_0x36d168).lerp(_0x1ef3e7, _0xdfd67a);
+      _0x1b1795.scale.set(_0x56ebe2.x * (1 + _0xdfd67a * 0.5), _0x56ebe2.y * (1 - this.lit.other * 0.4), _0x56ebe2.z * (1 + _0xdfd67a * 0.2));
+      _0x46df6b.opacity = Math.min(1, this.turning * 3);
+      _0x56ce16.forEach((_0x4fc04f, _0x311e83) => {
+        const _0x1b31fa = ((_0x311e83 / 3 + this.turn * 0.25) % 1 + 1) % 1;
+        const _0x3b2446 = (_0x1b31fa - 0.5) * 2 * _0x1b1795.scale.z * 0.8;
+        const _0x5d1aab = Math.sqrt(1 - (_0x3b2446 / _0x1b1795.scale.z) ** 2);
+        _0x4fc04f.position.set(_0x1b1795.position.x, _0x1b1795.position.y + _0x1b1795.scale.y * _0x5d1aab, _0x1b1795.position.z + _0x3b2446);
+        _0x4fc04f.scale.set(_0x1b1795.scale.x * 1.05 * _0x5d1aab, 0.003, 0.005);
+        _0x4fc04f.visible = _0x46df6b.opacity > 0.01;
+      });
+      _0x2b9ff8.scale.set(1 + this.pressed * 0.06, 1 - this.pressed * 0.2, 1 + this.pressed * 0.03);
+      _0x138ed5.color.copy(this.flat ? _0x29582a : _0x2530a5).lerp(_0x492e6d, this.pressed * 0.4);
+      this.rippleAge = Math.min(1, this.rippleAge + _0x375c91 / 0.45);
+      _0x427b14.visible = this.rippleAge < 1 && _0x100dc0.visible;
+      if (_0x427b14.visible) {
+        const _0x98ec0f = this.rippleAge;
+        _0x427b14.scale.setScalar(K.mix(0.2, 0.4, 1 - (1 - _0x98ec0f) ** 2));
+        _0x31d489.opacity = (1 - _0x98ec0f) * 0.85;
+      }
+      _0x100dc0.updateMatrixWorld();
+      _0x2ef9cf.set(0, _0x4b9b80 * 0.25, _0x30ff1c * 0.98).applyMatrix4(_0x2b9ff8.matrixWorld);
+      _0xf1341d.set((_0x2ef9cf.x + _0x1f0b50.x) / 2 + 0.1, 0.02, (_0x2ef9cf.z + _0x1f0b50.z) / 2 + 0.12);
+      _0x4451c0.update((_0x30c1c6, _0x187a35) => _0x187a35.set((1 - _0x30c1c6) ** 2 * _0x2ef9cf.x + (1 - _0x30c1c6) * 2 * _0x30c1c6 * _0xf1341d.x + _0x30c1c6 * _0x30c1c6 * _0x1f0b50.x, (1 - _0x30c1c6) ** 2 * _0x2ef9cf.y + (1 - _0x30c1c6) * 2 * _0x30c1c6 * _0xf1341d.y + _0x30c1c6 * _0x30c1c6 * _0x1f0b50.y, (1 - _0x30c1c6) ** 2 * _0x2ef9cf.z + (1 - _0x30c1c6) * 2 * _0x30c1c6 * _0xf1341d.z + _0x30c1c6 * _0x30c1c6 * _0x1f0b50.z), () => 0.011);
     },
-    // `cable` off hides the cord (the 鼠标线 setting) while the mouse itself stays.
     cable: true,
-    // A press: shown at once, so a click that is over before the next frame still shows.
-    click() { this.pressed = 1; this.rippleAge = 0; },
-    setVisible(on) { mouse.visible = on; cable.mesh.visible = on && this.cable; },
-    setCable(on) { this.cable = on; cable.mesh.visible = on && mouse.visible; },
-    setStyle(style) {
-      const flat = style !== '3d';
-      this.flat = flat;
-      bodyMat.vertexColors = !flat;
-      bodyMat.color.copy(flat ? bodyFlat : bodyWhite);
-      bodyMat.needsUpdate = true;
+    click(_0x58f8a3) {
+      this.pressed = 1;
+      this.lit[_0x58f8a3] = 1;
+      this.rippleAge = 0;
     },
-    // Where a paw rests on the mouse, in world space: on the palm hump at the back, so the
-    // buttons, wheel and cable stay in view in front of it.
-    top(out) {
-      mouse.updateMatrixWorld();
-      return out.copy(faceTop.set(0, MH + 0.045, -ML * 0.3)).applyMatrix4(shape.matrixWorld);
+    roll(_0x3f2096) {
+      this.turn += _0x3f2096;
+      this.turning = 1;
     },
-  };
-
-  // A mug of coffee on the desk by the cat's side, clear of the keyboard and the mouse, for the cat
-  // to push off the edge. Drawn like the rest of the desk: flat colour, a dark ink line and a cream
-  // sticker edge. Blue, so it never reads as the white mouse; the handle faces out to the left,
-  // so its loop shows in silhouette, and steam curls up while it sits there. Fades so it can fall
-  // out of sight and come back later.
-  const cup = new THREE.Group();
-  const CUP_HOME = V(-1.0, 0.02, -0.28);
-  cup.position.copy(CUP_HOME);
-  const steam = [];
-  {
-    const fade = m => Object.assign(m, { transparent: true });
-    const R_CUP = 0.15, H_CUP = 0.29;
-    const mugMat = fade(K.flat('#9fcdea')), lipMat = fade(K.flat('#f8f7ef')), inkMat = fade(K.back('#1d1d1b')),
-      rimMat = fade(K.back('#f4f1e6')), coffeeMat = fade(K.flat('#6f4a30')), cremaMat = fade(K.flat('#a77a52')),
-      printMat = fade(K.flat('#f8f7ef'));
-    const mugGeo = new THREE.CylinderGeometry(R_CUP, R_CUP * 0.9, H_CUP, 36);
-    mugGeo.translate(0, H_CUP / 2, 0);
-    const mug = new THREE.Mesh(mugGeo, mugMat);
-    const ink = new THREE.Mesh(mugGeo, inkMat);
-    ink.scale.set(1.1, 1.04, 1.1);
-    ink.position.y = -0.005;
-    ink.renderOrder = -1;
-    const rim = new THREE.Mesh(mugGeo, rimMat);
-    rim.scale.set(1.22, 1.09, 1.22);
-    rim.position.y = -0.012;
-    rim.renderOrder = -2;
-    // The open top: a thick cream lip round dark coffee with a paler crema ring.
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(R_CUP - 0.012, 0.014, 8, 36).rotateX(Math.PI / 2), lipMat);
-    lip.position.y = H_CUP;
-    const coffee = new THREE.Mesh(new THREE.CircleGeometry(R_CUP - 0.02, 32), coffeeMat);
-    coffee.rotation.x = -Math.PI / 2;
-    coffee.position.y = H_CUP + 0.002;
-    const crema = new THREE.Mesh(new THREE.RingGeometry(R_CUP * 0.42, R_CUP * 0.62, 32), cremaMat);
-    crema.rotation.x = -Math.PI / 2;
-    crema.position.y = H_CUP + 0.004;
-    // A D-shaped handle standing on edge, its loop facing the viewer.
-    const handleArc = r => new THREE.TorusGeometry(0.078, r, 10, 24, Math.PI).rotateZ(Math.PI / 2);
-    const handle = new THREE.Mesh(handleArc(0.019), mugMat);
-    handle.position.set(-R_CUP + 0.012, H_CUP * 0.52, 0);
-    const handleInk = new THREE.Mesh(handleArc(0.03), inkMat);
-    handleInk.position.copy(handle.position);
-    handleInk.renderOrder = -1;
-    const handleRim = new THREE.Mesh(handleArc(0.042), rimMat);
-    handleRim.position.copy(handle.position);
-    handleRim.renderOrder = -2;
-    // A paw print on the side towards the viewer: one pad and three toes.
-    const print = new THREE.Group();
-    const dot = (x, y, rx, ry) => {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20), printMat);
-      m.position.set(x, y, 0); m.scale.set(rx, ry, 1);
-      print.add(m);
-    };
-    dot(0, -0.012, 0.036, 0.03);
-    dot(-0.038, 0.03, 0.014, 0.017); dot(0, 0.045, 0.014, 0.017); dot(0.038, 0.03, 0.014, 0.017);
-    print.position.set(0.01, H_CUP * 0.47, R_CUP * 0.96 + 0.004);
-    cup.add(handleRim, rim, handleInk, ink, mug, handle, lip, coffee, crema, print);
-    // Steam: two thin wavy wisps rising off the coffee, drifting and fading on a loop.
-    const steamMat = new THREE.MeshBasicMaterial({ color: '#fbfaf3', transparent: true, opacity: 0.85, depthWrite: false });
-    for (const x of [-0.035, 0.04]) {
-      const tube = new K.TaperTube(14, 5, steamMat.clone(), 3);
-      cup.add(tube.mesh);
-      steam.push({ tube, x, phase: x > 0 ? 1.7 : 0 });
-    }
-    cup.userData.mats = [mugMat, lipMat, inkMat, rimMat, coffeeMat, cremaMat, printMat];
-    cup.userData.top = H_CUP;
-  }
-  K.scene.add(cup);
-  K.cup = {
-    group: cup,
-    home: CUP_HOME,
-    radius: 0.15,
-    hitMeshes: [cup.children[4]],
-    opacity: 1,
-    setOpacity(a) {
-      this.opacity = a;
-      for (const m of cup.userData.mats) m.opacity = a;
-      cup.visible = a > 0.01;
+    setVisible(_0x402226) {
+      _0x100dc0.visible = _0x402226;
+      _0x4451c0.mesh.visible = _0x402226 && this.cable;
     },
-    // Moves the steam; `calm` 0 hides it (the cup is sliding or falling).
-    update(t, calm = 1) {
-      for (const s of steam) {
-        const life = (t * 0.45 + s.phase) % 1;
-        s.tube.mesh.material.opacity = 0.8 * Math.sin(life * Math.PI) * calm * this.opacity;
-        s.tube.mesh.visible = s.tube.mesh.material.opacity > 0.02;
-        if (!s.tube.mesh.visible) continue;
-        const rise = 0.06 + life * 0.08;
-        s.tube.update((u, out) => out.set(s.x + Math.sin(u * 5 + t * 2 + s.phase) * 0.025 * u,
-          cup.userData.top + rise + u * 0.2, 0), u => 0.012 * Math.sin(Math.PI * Math.min(1, u * 1.1 + 0.05)));
+    setCable(_0x4e3df4) {
+      this.cable = _0x4e3df4;
+      _0x4451c0.mesh.visible = _0x4e3df4 && _0x100dc0.visible;
+    },
+    setColors(_0x1e307b) {
+      _0x1e307b = _0x1e307b || _0x2bf9ab;
+      _0x2530a5.set(_0x1e307b.white || _0x1e307b.body);
+      _0x29582a.set(_0x1e307b.body);
+      _0x492e6d.set(_0x1e307b.lit);
+      _0x36d168.set(_0x1e307b.wheel);
+      _0x1ef3e7.set(_0x1e307b.hit);
+      _0x4451c0.mesh.material.color.set(_0x1e307b.cable || _0x2bf9ab.cable);
+      const _0x1991fc = _0x1e307b.button ? new THREE.Color(_0x1e307b.button) : new THREE.Color(_0x1e307b.hit).offsetHSL(0, -0.09, -0.08);
+      for (const _0x5e694f of [_0x499123.left, _0x499123.right]) {
+        _0x5e694f.material.color.copy(_0x1991fc);
       }
+      _0x31d489.color.set(_0x1e307b.hit);
     },
+    decor: _0x3319aa,
+    size: {
+      MW: _0x26b14a,
+      MH: _0x4b9b80,
+      ML: _0x30ff1c
+    },
+    onTop: _0x125377,
+    setStyle(_0x46ec97) {
+      const _0x4ee255 = _0x46ec97 !== "3d";
+      this.flat = _0x4ee255;
+      _0x138ed5.vertexColors = !_0x4ee255;
+      _0x138ed5.color.copy(_0x4ee255 ? _0x29582a : _0x2530a5);
+      _0x138ed5.needsUpdate = true;
+    },
+    top(_0x74ddc3) {
+      _0x100dc0.updateMatrixWorld();
+      return _0x74ddc3.copy(_0x4647a4.set(0, _0x4b9b80 + 0.045, -_0x30ff1c * 0.3)).applyMatrix4(_0x2b9ff8.matrixWorld);
+    }
+  };
+  const _0x3285a8 = new THREE.Group();
+  const _0x2ec0d6 = _0x546437(-1, 0.02, -0.28);
+  const _0x16d473 = -10;
+  _0x3285a8.position.copy(_0x2ec0d6);
+  const _0x33f0e0 = [];
+  {
+    const _0x199211 = _0x34108c => _0x34108c;
+    const _0x2114ad = 0.15;
+    const _0x48c6e9 = 0.29;
+    const _0x1998a5 = _0x199211(K.flat("#9fcdea"));
+    const _0xd9b20b = _0x199211(K.flat("#f8f7ef"));
+    const _0x35b9cc = _0x199211(K.back("#1d1d1b"));
+    const _0x271a37 = _0x199211(K.back("#f4f1e6"));
+    const _0x3cf457 = _0x199211(K.flat("#6f4a30"));
+    const _0x367f8a = _0x199211(K.flat("#a77a52"));
+    const _0x5410d9 = _0x199211(K.flat("#f8f7ef"));
+    const _0xdb8ca5 = new THREE.CylinderGeometry(_0x2114ad, _0x2114ad * 0.9, _0x48c6e9, 36);
+    _0xdb8ca5.translate(0, _0x48c6e9 / 2, 0);
+    const _0x3516b8 = new THREE.Mesh(_0xdb8ca5, _0x1998a5);
+    const _0x48d7c6 = new THREE.Mesh(_0xdb8ca5, _0x35b9cc);
+    _0x48d7c6.scale.set(1.1, 1.04, 1.1);
+    _0x48d7c6.position.y = -0.005;
+    _0x48d7c6.renderOrder = -1;
+    const _0x538bdc = new THREE.Mesh(_0xdb8ca5, _0x271a37);
+    _0x538bdc.scale.set(1.22, 1.09, 1.22);
+    _0x538bdc.position.y = -0.012;
+    _0x538bdc.renderOrder = -2;
+    const _0xc575b8 = new THREE.Mesh(new THREE.TorusGeometry(_0x2114ad - 0.012, 0.014, 8, 36).rotateX(Math.PI / 2), _0xd9b20b);
+    _0xc575b8.position.y = _0x48c6e9;
+    const _0x3854d0 = new THREE.Mesh(new THREE.CircleGeometry(_0x2114ad - 0.02, 32), _0x3cf457);
+    _0x3854d0.rotation.x = -Math.PI / 2;
+    _0x3854d0.position.y = _0x48c6e9 + 0.002;
+    const _0x29403c = new THREE.Mesh(new THREE.RingGeometry(_0x2114ad * 0.42, _0x2114ad * 0.62, 32), _0x367f8a);
+    _0x29403c.rotation.x = -Math.PI / 2;
+    _0x29403c.position.y = _0x48c6e9 + 0.004;
+    const _0x3f33f5 = _0x52c2f3 => new THREE.TorusGeometry(0.078, _0x52c2f3, 10, 24, Math.PI).rotateZ(Math.PI / 2);
+    const _0x29831a = new THREE.Mesh(_0x3f33f5(0.019), _0x1998a5);
+    _0x29831a.position.set(-_0x2114ad + 0.012, _0x48c6e9 * 0.52, 0);
+    const _0x521171 = new THREE.Mesh(_0x3f33f5(0.03), _0x35b9cc);
+    _0x521171.position.copy(_0x29831a.position);
+    _0x521171.renderOrder = -1;
+    const _0x57ec3c = new THREE.Mesh(_0x3f33f5(0.042), _0x271a37);
+    _0x57ec3c.position.copy(_0x29831a.position);
+    _0x57ec3c.renderOrder = -2;
+    const _0x279c6d = new THREE.Group();
+    const _0x48c774 = (_0x22140e, _0x27ed53, _0xb95cfb, _0x298907) => {
+      const _0x5e3a56 = new THREE.Mesh(new THREE.CircleGeometry(1, 20), _0x5410d9);
+      _0x5e3a56.position.set(_0x22140e, _0x27ed53, 0);
+      _0x5e3a56.scale.set(_0xb95cfb, _0x298907, 1);
+      _0x279c6d.add(_0x5e3a56);
+    };
+    _0x48c774(0, -0.012, 0.036, 0.03);
+    _0x48c774(-0.038, 0.03, 0.014, 0.017);
+    _0x48c774(0, 0.045, 0.014, 0.017);
+    _0x48c774(0.038, 0.03, 0.014, 0.017);
+    _0x279c6d.position.set(0.01, _0x48c6e9 * 0.47, _0x2114ad * 0.96 + 0.004);
+    _0x3285a8.add(_0x57ec3c, _0x538bdc, _0x521171, _0x48d7c6, _0x3516b8, _0x29831a, _0xc575b8, _0x3854d0, _0x29403c, _0x279c6d);
+    _0x3285a8.traverse(_0x41a768 => {
+      if (_0x41a768.isMesh) {
+        _0x41a768.renderOrder += _0x16d473;
+      }
+    });
+    const _0xdb07cb = new THREE.MeshBasicMaterial({
+      color: "#fbfaf3",
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false
+    });
+    for (const _0x3a45a9 of [-0.035, 0.04]) {
+      const _0x497092 = new K.TaperTube(14, 5, _0xdb07cb.clone(), 3);
+      _0x3285a8.add(_0x497092.mesh);
+      _0x33f0e0.push({
+        tube: _0x497092,
+        x: _0x3a45a9,
+        phase: _0x3a45a9 > 0 ? 1.7 : 0
+      });
+    }
+    _0x3285a8.userData.mats = [_0x1998a5, _0xd9b20b, _0x35b9cc, _0x271a37, _0x3cf457, _0x367f8a, _0x5410d9];
+    _0x3285a8.userData.top = _0x48c6e9;
+    _0x3285a8.userData.paint = {
+      mug: _0x1998a5,
+      coffee: _0x3cf457,
+      crema: _0x367f8a,
+      print: _0x279c6d
+    };
+  }
+  const _0x7cead7 = new THREE.Group();
+  _0x3285a8.add(_0x7cead7);
+  const _0x281443 = {
+    mug: "#9fcdea",
+    coffee: "#6f4a30",
+    crema: "#a77a52"
+  };
+  K.scene.add(_0x3285a8);
+  K.cup = {
+    group: _0x3285a8,
+    home: _0x2ec0d6,
+    radius: 0.15,
+    hitMeshes: [_0x3285a8.children[4]],
+    opacity: 1,
+    setOpacity(_0x2cf962) {
+      this.opacity = _0x2cf962;
+      const _0x1b1248 = [..._0x3285a8.userData.mats];
+      _0x7cead7.traverse(_0x5973c1 => {
+        if (_0x5973c1.material) {
+          _0x1b1248.push(_0x5973c1.material);
+        }
+      });
+      for (const _0x4363cc of _0x1b1248) {
+        if (_0x4363cc.transparent !== _0x2cf962 < 1) {
+          _0x4363cc.transparent = _0x2cf962 < 1;
+          _0x4363cc.needsUpdate = true;
+        }
+        _0x4363cc.opacity = _0x2cf962;
+      }
+      _0x3285a8.visible = _0x2cf962 > 0.01;
+    },
+    setColors(_0x139604) {
+      _0x139604 = _0x139604 || _0x281443;
+      const _0x4c327d = _0x3285a8.userData.paint;
+      _0x4c327d.mug.color.set(_0x139604.mug);
+      _0x4c327d.coffee.color.set(_0x139604.coffee);
+      _0x4c327d.crema.color.set(_0x139604.crema);
+      _0x4c327d.print.visible = _0x139604.print !== false;
+    },
+    decor: _0x7cead7,
+    order: _0x16d473,
+    size: {
+      R: 0.15,
+      H: 0.29
+    },
+    update(_0x3f376c, _0x415084 = 1) {
+      for (const _0x1df47c of _0x33f0e0) {
+        const _0x3e0f71 = (_0x3f376c * 0.45 + _0x1df47c.phase) % 1;
+        _0x1df47c.tube.mesh.material.opacity = Math.sin(_0x3e0f71 * Math.PI) * 0.8 * _0x415084 * this.opacity;
+        _0x1df47c.tube.mesh.visible = _0x1df47c.tube.mesh.material.opacity > 0.02;
+        if (!_0x1df47c.tube.mesh.visible) {
+          continue;
+        }
+        const _0x597917 = 0.06 + _0x3e0f71 * 0.08;
+        _0x1df47c.tube.update((_0x53712a, _0x58894f) => _0x58894f.set(_0x1df47c.x + Math.sin(_0x53712a * 5 + _0x3f376c * 2 + _0x1df47c.phase) * 0.025 * _0x53712a, _0x3285a8.userData.top + _0x597917 + _0x53712a * 0.2, 0), _0x1a037b => Math.sin(Math.PI * Math.min(1, _0x1a037b * 1.1 + 0.05)) * 0.012);
+      }
+    }
   };
 })();
