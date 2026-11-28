@@ -185,7 +185,9 @@ let settings = {};
 
 function write(key, value) {
   settings[key] = value;
-  send({ set: { key, value } });
+  // The app reads `set` as a map of setting name to value; sending { key, value } would store
+  // two junk entries literally named "key" and "value".
+  send({ set: { [key]: value } });
 }
 
 function addSettingRow(card, it) {
