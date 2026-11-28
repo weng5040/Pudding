@@ -48,6 +48,7 @@
 | F008 | 新增 | 项目管理手册、发布检查清单、PR 模板 | Pudding 本地流程 | `docs/PROJECT_MANAGEMENT.md`、`docs/RELEASE_CHECKLIST.md`、`.github/pull_request_template.md` | 生效中 | 单人维护的轻量流程 |
 | F009 | 新增 | Fork 差异台账与上游对比工具 | Pudding 本地流程 | `docs/FORK_NOTES.md`、`docs/UPSTREAM_SYNC.md`、`tools/fork-sync/compare.mjs` | 生效中 | 每次 KeyCat 发新版后按本文档第 4 节流程核对 |
 | F010 | 精简 | 删除第二只猫、番茄钟、投喂罐罐、桌上杯子及全部开关 | KeyCat `v1.3.2` | `win/src/main.rs`、`web/settings.html`、`web/tuning.js`、`web/behavior.js`、`web/keyboard.js`、`web/stats.html` | 生效中 | 功能与入口全部移除；键盘主题中的 `cup` 颜色键是合法配色字段，保留 |
+| F011 | 修复 / 改造 | 自定义窗口固定 555px 宽、仅高度可调，默认 555×1111 | KeyCat 默认 960×720 | `win/src/main.rs` 的 `open_custom` | 生效中 | 与设置窗口一致，使用 `PhysicalSize` 锁定宽度；重开复用同一个 WebView2 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 
