@@ -1,3 +1,5 @@
+<p align="center"><img src="site/icon.png" width="96" height="96" alt="Pudding"></p>
+
 # Pudding
 
 一只住在你桌面上的猫。它趴在一把小键盘前，你打字，它也伸爪子跟着按；你晃鼠标，它扭头盯着看。摸摸头会眯眼呼噜，太久没人理就睡着，被烦到了会用尾巴捶桌子。

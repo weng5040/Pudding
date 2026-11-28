@@ -10,6 +10,7 @@
 
 - Beta / Pre-release 版本停用自动更新与后台定时检查；设置页改为提示手动到 GitHub Releases 下载最新测试版。
 - 正式版继续使用 `tauri-plugin-updater` 检查稳定版更新。
+- 更新 Pudding 项目图标、Windows / Linux 应用图标、托盘图标与下载页图标，并补充 1200×630 社交预览图。
 
 ## [0.0.6-beta.1] - 2026-11-29
 
