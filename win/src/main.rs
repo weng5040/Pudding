@@ -890,19 +890,42 @@ fn on_cat_message(app: &AppHandle, label: &'static str, message: &Value) {
 }
 
 fn on_settings_message(app: &AppHandle, body: &Value) {
-    if let Some(set) = body.get("set").and_then(Value::as_object) {
+    // The settings page sends one change as { set: { key, value } }. Also accept a map of changes
+    // ({ set: { coat: "black", sound: true } }) and { set: "coat", value: "black" } for older callers.
+    let mut changes: Vec<(String, Value)> = Vec::new();
+    if let Some(set) = body.get("set") {
+        if let Some(object) = set.as_object() {
+            if let (Some(key), Some(value)) = (object.get("key").and_then(Value::as_str), object.get("value")) {
+                changes.push((key.to_string(), value.clone()));
+            } else {
+                for (key, value) in object {
+                    changes.push((key.clone(), value.clone()));
+                }
+            }
+        } else if let (Some(key), Some(value)) = (set.as_str(), body.get("value")) {
+            changes.push((key.to_string(), value.clone()));
+        }
+    }
+    if !changes.is_empty() {
         {
             let mut h = host(app);
-            for (key, value) in set {
+            for (key, value) in &changes {
                 // The settings page uses `coat2`; the store and the menu use `cat2.coat`.
                 let stored = if key.as_str() == "coat2" { "cat2.coat" } else { key.as_str() };
                 h.store.set(stored, value.clone());
             }
+            // Clean up the two stray keys written by builds that treated { key, value } as a map.
+            if h.store.get("key").is_some() {
+                h.store.remove("key");
+            }
+            if h.store.get("value").is_some() {
+                h.store.remove("value");
+            }
         }
-        if let Some(second) = set.get("secondCat").and_then(Value::as_bool) {
+        if let Some(second) = changes.iter().find(|(key, _)| key == "secondCat").and_then(|(_, value)| value.as_bool()) {
             set_second_cat(app, second);
         }
-        if set.contains_key("privacy") || set.contains_key("clickThrough") {
+        if changes.iter().any(|(key, _)| key == "privacy" || key == "clickThrough") {
             update_click_targets(app);
         }
         push_options(app);
@@ -1376,8 +1399,8 @@ fn open_settings(app: &AppHandle) {
     }
     let built = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("settings.html".into()))
         .title("Pudding 设置")
-        .inner_size(760.0, 680.0)
-        .resizable(true)
+        .inner_size(555.0, 1111.0)
+        .resizable(false)
         .maximizable(false)
         .center()
         .additional_browser_args(BROWSER_ARGS)
