@@ -24,7 +24,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
 use tauri::image::Image;
-use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::PageLoadEvent;
 use tauri::{
@@ -1078,178 +1078,32 @@ fn separator(app: &AppHandle) -> tauri::Result<Item> {
     Ok(Box::new(PredefinedMenuItem::separator(app)?))
 }
 
-fn submenu(app: &AppHandle, text: &str, items: Vec<Item>) -> tauri::Result<Item> {
-    let refs: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item.as_ref()).collect();
-    Ok(Box::new(Submenu::with_items(app, text, true, &refs)?))
-}
-
-/// Radio-style items: each id saves `key = value` (the value as JSON) when clicked.
-fn choice(app: &AppHandle, key: &str, current: &Value, options: &[(&str, Value)]) -> tauri::Result<Vec<Item>> {
-    options
-        .iter()
-        .map(|(text, value)| check(app, format!("set:{key}={value}"), text, same(current, value)))
-        .collect()
-}
-
-/// Settings written by the 1.0.x Electron build store whole numbers, so 60 has to match 60.0.
-fn same(a: &Value, b: &Value) -> bool {
-    match (a.as_f64(), b.as_f64()) {
-        (Some(x), Some(y)) => x == y,
-        _ => a == b,
-    }
-}
-
 fn toggle(app: &AppHandle, text: &str, key: &str, on: bool) -> tauri::Result<Item> {
     check(app, format!("set:{key}={}", !on), text, on)
 }
 
-fn update_item(app: &AppHandle) -> tauri::Result<Item> {
-    let version = app.package_info().version.to_string();
-    if DEV {
-        return note(app, &format!("开发模式 v{version}"));
-    }
-    match host(app).update.clone() {
-        UpdateState::Ready(new) => action(app, "update:install", &format!("重启并更新到 v{new}")),
-        UpdateState::Downloading(_, percent) => note(app, &format!("正在下载更新 {percent}%")),
-        UpdateState::Checking => note(app, "正在检查更新…"),
-        UpdateState::Current => note(app, &format!("已是最新版本 v{version}")),
-        UpdateState::Failed => action(app, "update:check", "检查更新失败，点击重试"),
-        UpdateState::Idle => action(app, "update:check", "检查更新…"),
-    }
-}
-
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let (s, hook_ready, autostart, pomodoro, page_failed) = {
+    let (s, pomodoro, hook_ready, page_failed) = {
         let h = host(app);
-        (h.settings(), h.hook_ready, h.autostart, h.pomodoro, h.page_failed)
+        (h.settings(), h.pomodoro, h.hook_ready, h.page_failed)
     };
-    let coat = s.coat.as_str();
-    let coats = [
-        ("黑猫", json!("black")),
-        ("奶牛猫", json!("tuxedo")),
-        ("橘猫", json!("orange")),
-        ("蓝灰猫", json!("grey")),
-        ("白猫", json!("white")),
-        ("三花猫", json!("calico")),
-        ("暹罗猫", json!("siamese")),
-        ("布偶猫", json!("ragdoll")),
-        ("德文卷毛猫", json!("devon")),
-        ("美短银虎斑", json!("silver")),
-        ("狸花猫", json!("lihua")),
-    ];
-    // Things to do first, then the settings in three groups (the cat, the desk, its habits), then
-    // window and app items. Same order and wording as the mac menu.
+    // Same structure and wording as the current KeyCat tray: a short right-click menu,
+    // while appearance, habits and system switches live in the settings window.
+    let visible = panel(app).and_then(|panel| panel.is_visible().ok()).unwrap_or(false);
     let mut items = vec![
         check(app, "pomodoro".into(), if pomodoro { "结束番茄钟" } else { "开始番茄钟" }, pomodoro)?,
         action(app, "stats", "今日小结…")?,
-        action(app, "feed", "投喂罐罐…")?,
-        action(app, "record", "拍一张动图（3 秒）")?,
         separator(app)?,
+        action(app, "settings", "养猫设置…")?,
+        separator(app)?,
+        toggle(app, "隐私模式", "privacy", s.privacy)?,
+        toggle(app, "鼠标穿透", "clickThrough", s.click_through)?,
+        action(app, "visibility", if visible { "隐藏" } else { "显示" })?,
+        action(app, "home", "回到右下角")?,
+        separator(app)?,
+        action(app, "feed", "投喂罐罐…")?,
+        note(app, &format!("Pudding v{}", app.package_info().version.to_string()))?,
     ];
-    let mut look = vec![submenu(app, "毛色", choice(app, "coat", &json!(coat), &coats)?)?];
-    // Only coats whose stripes would show get the choice; black and white stay plain.
-    if coat == "orange" || coat == "grey" {
-        let striped = s.pattern == "tabby" || (s.pattern == "auto" && coat == "orange");
-        let current = json!(if striped { "tabby" } else { "solid" });
-        let options = [("纯色", json!("solid")), ("虎斑条纹", json!("tabby"))];
-        look.push(submenu(app, "花纹", choice(app, &format!("pattern.{coat}"), &current, &options)?)?);
-    }
-    // Colourpoint coats get the soft-points choice; the second cat shares the look, so its coat counts too.
-    let points = |c: &str| c == "siamese" || c == "ragdoll";
-    if points(coat) || (s.second_cat && points(&s.coat2)) {
-        look.push(toggle(app, "重点色柔和渐变", "softPoints", s.soft_points)?);
-    }
-    let sizes = [("特小", 0.5), ("小", 0.7), ("中", 0.9), ("大", 1.1), ("特大", 1.35)]
-        .iter()
-        .map(|(text, value)| check(app, format!("scale:{value}"), text, s.scale == *value))
-        .collect::<tauri::Result<Vec<_>>>()?;
-    look.push(submenu(app, "大小", sizes)?);
-    look.push(check(app, format!("set:style={}", json!(if s.style == "3d" { "2d" } else { "3d" })), "立体效果（3D）", s.style == "3d")?);
-    look.push(separator(app)?);
-    look.push(submenu(app, "眼睛颜色", choice(app, "eyeColor", &json!(s.eye), &[
-        ("跟随毛色", json!("auto")),
-        ("金色", json!("gold")),
-        ("绿色", json!("green")),
-        ("蓝色", json!("blue")),
-        ("琥珀色", json!("amber")),
-        ("鸳鸯眼（一蓝一金）", json!("odd")),
-    ])?)?);
-    look.push(submenu(app, "眼睛高光", choice(app, "eyeShine", &json!(s.shine), &[
-        ("无", json!("none")),
-        ("经典", json!("classic")),
-        ("闪亮", json!("sparkle")),
-    ])?)?);
-    look.push(submenu(app, "手套颜色", choice(app, "gloves", &json!(s.gloves), &[
-        ("跟随毛色", json!("auto")),
-        ("白色", json!("white")),
-        ("黑色", json!("black")),
-        ("粉色", json!("pink")),
-    ])?)?);
-    look.push(submenu(app, "项圈", choice(app, "collar", &json!(s.collar), &[
-        ("无", json!("none")),
-        ("红色铃铛", json!("red")),
-        ("蓝色铃铛", json!("blue")),
-        ("粉色铃铛", json!("pink")),
-        ("绿色铃铛", json!("green")),
-    ])?)?);
-    look.push(toggle(app, "腮红", "blush", s.blush)?);
-    look.push(toggle(app, "胡须", "whiskers", s.whiskers)?);
-    look.push(toggle(app, "节日装扮", "festival", s.festival)?);
-    look.push(separator(app)?);
-    look.push(action(app, "custom", "捏一只猫…")?);
-    items.push(submenu(app, "外观", look)?);
-    items.push(submenu(app, "桌面", vec![
-        submenu(app, "键盘颜色", choice(app, "keyboardColor", &json!(s.keyboard_color), &[
-            ("奶白", json!("cream")),
-            ("黑灰", json!("dark")),
-            ("樱粉", json!("pink")),
-            ("薄荷", json!("mint")),
-        ])?)?,
-        action(app, "customBoard", "定制键盘…")?,
-        toggle(app, "鼠标线", "mouseCable", s.mouse_cable)?,
-        toggle(app, "桌上的杯子（它会推下去）", "cup", s.cup)?,
-        submenu(app, "透明度", choice(app, "opacity", &json!(s.opacity), &[
-            ("不透明", json!(1.0)),
-            ("85%", json!(0.85)),
-            ("70%", json!(0.7)),
-            ("55%", json!(0.55)),
-        ])?)?,
-    ])?);
-    items.push(submenu(app, "习性", vec![
-        submenu(app, "多久睡着", choice(app, "sleepAfter", &json!(s.sleep_after), &[
-            ("30 秒", json!(30.0)),
-            ("1 分钟", json!(60.0)),
-            ("3 分钟", json!(180.0)),
-            ("10 分钟", json!(600.0)),
-            ("不睡", json!(0.0)),
-        ])?)?,
-        toggle(app, "声音（摸它时呼噜）", "sound", s.sound)?,
-        action(app, "settings", "设置…")?,
-    ])?);
-    items.push(submenu(app, "第二只猫", vec![
-        check(app, "cat2".into(), "陪着它", s.second_cat)?,
-        submenu(app, "它的毛色", choice(app, "cat2.coat", &json!(s.coat2), &coats)?)?,
-        submenu(app, "怎么相处", choice(app, "pairMode", &json!(s.pair_mode), &[
-            ("一起玩（各有键盘鼠标，会互相打闹）", json!("play")),
-            ("分工（一只打字，一只管鼠标）", json!("split")),
-        ])?)?,
-    ])?);
-    items.push(separator(app)?);
-    items.push(toggle(app, "隐私模式（不显示键名）", "privacy", s.privacy)?);
-    items.push(toggle(app, "鼠标穿透（点击直接落到下层窗口）", "clickThrough", s.click_through)?);
-    items.push(action(app, "home", "回到右下角")?);
-    let visible = panel(app).and_then(|panel| panel.is_visible().ok()).unwrap_or(false);
-    items.push(action(app, "visibility", if visible { "隐藏" } else { "显示" })?);
-    items.push(separator(app)?);
-    if DEV {
-        items.push(note(app, "开机自启（开发模式不可用）")?);
-        items.push(note(app, "以管理员身份运行（开发模式不可用）")?);
-    } else {
-        items.push(check(app, "autostart".into(), "开机自启", autostart != Mode::Off)?);
-        items.push(check(app, "admin".into(), "以管理员身份运行（游戏里也有按键反馈）", s.run_as_admin)?);
-    }
-    items.push(separator(app)?);
-    items.push(update_item(app)?);
     if !DEV && !hook_ready {
         items.push(note(app, "键盘监听未启动（详见 log.txt）")?);
     }
