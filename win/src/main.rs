@@ -1487,12 +1487,22 @@ fn host_state(app: &AppHandle) -> Value {
 
 fn push_settings_state(app: &AppHandle) {
     let Some(window) = app.get_webview_window(SETTINGS) else { return };
+    let values = settings_values(app);
+    let (tune, cats, boards) = {
+        let h = host(app);
+        (
+            h.settings().tune,
+            h.store.get("customCats").cloned().unwrap_or_else(|| json!([])),
+            h.store.get("customBoards").cloned().unwrap_or_else(|| json!([])),
+        )
+    };
+    let host = host_state(app);
     let state = json!({
-        "values": settings_values(app),
-        "tune": host(app).settings().tune,
-        "cats": list_of(app, "customCats"),
-        "boards": list_of(app, "customBoards"),
-        "host": host_state(app),
+        "values": values,
+        "tune": tune,
+        "cats": cats,
+        "boards": boards,
+        "host": host,
     });
     let _ = window.eval(format!("window.showSettings && showSettings({state})"));
 }
