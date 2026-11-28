@@ -70,6 +70,8 @@ jobs:
             'docs/PROJECT_MANAGEMENT.md',
             'docs/RELEASE_CHECKLIST.md',
             'docs/release-notes/TEMPLATE.md',
+            '.github/workflows/build.yml',
+            '.github/workflows/main-pr-guard.yml',
             '.github/pull_request_template.md',
             '.github/ISSUE_TEMPLATE/bug.yml',
             '.github/ISSUE_TEMPLATE/config.yml'

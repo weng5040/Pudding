@@ -13,8 +13,9 @@ feature/* 或 fix/* ──PR──> beta ──beta tag──> 测试
 ```sh
 git clone https://github.com/<你的用户名>/Pudding.git
 cd Pudding
-git fetch origin
-git switch -c <分支名> origin/beta
+git remote add upstream https://github.com/weng5040/Pudding.git
+git fetch upstream
+git switch -c <分支名> upstream/beta
 ```
 
 改完推到你的 fork，向 `weng5040/Pudding` 的 **`beta`** 分支开 PR，不要直接向 `main` 开 PR。`main` 只接受由维护者从 `beta` 发起的发布 PR，误提到 `main` 会被 `Main PR Guard` 拦下。
