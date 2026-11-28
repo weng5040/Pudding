@@ -943,12 +943,14 @@ fn upsert_custom(app: &AppHandle, key: &str, item: &Value) {
 fn on_custom_message(app: &AppHandle, body: &Value) {
     if let Some(cat) = body.get("save").filter(|v| v.is_object()) {
         upsert_custom(app, "customCats", cat);
-        push_custom_state(app, None);
+        // Keep the desktop cat live while the editor is open. Calling push_custom_state here
+        // would re-seed the editor and could jump back to the first saved cat.
+        push_options(app);
         refresh_settings_window(app);
     }
     if let Some(board) = body.get("saveBoard").filter(|v| v.is_object()) {
         upsert_custom(app, "customBoards", board);
-        push_custom_state(app, None);
+        push_options(app);
         refresh_settings_window(app);
     }
     if let Some(id) = body.get("remove").and_then(Value::as_str) {
