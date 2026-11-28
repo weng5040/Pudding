@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+## [0.0.6+test.1] - 2026-11-29
+
+### Fixed
+
+- 右键菜单补齐更新状态项：检查中、正在下载、重启并更新到 vX.Y.Z、检查失败重试、已是最新版本；自动更新下载完成后可以从托盘菜单直接安装。
+
 ## [0.0.6] - 2026-11-29
 
 ### Changed
@@ -118,7 +124,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.6...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.6+test.1...HEAD
+[0.0.6+test.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6+test.1
 [0.0.6]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6
 [0.0.6-beta.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6-beta.2
 [0.0.6-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6-beta.1
