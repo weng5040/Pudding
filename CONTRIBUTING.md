@@ -15,19 +15,19 @@ cd Pudding && git switch -c <分支名>
 |---|---|---|
 | `web/`（猫、键盘、动作，各平台共用） | Python 3 | `python3 tools/serve.py`，浏览器打开 <http://127.0.0.1:8765/index.html?dev> |
 | `mac/` | macOS 13+、Xcode 命令行工具 | `sh mac/build.sh && open build/Pudding.app` |
-| `win/` | Node.js 22+、Rust | `cd win && npm ci && npm start`（macOS 上也能跑起来调试，打安装包要在 Windows 上 `npm run dist`） |
+| `win/` | Node.js 22+、Rust | `cd win && npm ci && npm start`（macOS 上也能跑起来调试，出单文件版要在 Windows 上 `npm run portable`） |
 | `linux/` | Node.js 22+、Rust | `cd linux && npm ci && npm run input && npm start`（macOS 上也能跑起来调试，只是收不到全局按键；`npm run check` 把菜单点一遍检查效果，打安装包要在 Linux 上 `npm run dist`） |
 | `site/`（下载页） | Node.js 22+ | `node tools/site/build.js`，产物在 `_site/` |
 
 页面地址加 `?dev` 后，控制台里的 `cat.freeze()`、`cat.step(秒)`、`cat.test(名字)` 可以停住时间、逐帧推进、播放某个动作，方便截图对比。
 
-mac 版第一次构建时会在 `signing/` 生成一张只属于你这台机器的证书，用来保持「输入监控」授权。它和正式发布用的证书不是一张，不要提交 `signing/`。本地的 mac 版和装在「应用程序」里的正式版共用设置（defaults 域 `com.weng5040.pudding`），调试时注意别把设置改乱。
+mac 版第一次构建时会在 `signing/` 生成一张只属于你这台机器的证书，用来保持「输入监控」授权。它和正式发布用的证书不是一张，不要提交 `signing/`。本地的 mac 版和装在「应用程序」里的正式版共用设置（defaults 域 `com.weng5040.pudding`），调试时注意别把设置改乱。当前 mac/linux 只作为未来适配接口保留，不进入 CI、不发布。
 
 ## 改代码时守住的约束
 
 - **隐私**：外壳只把「哪个键按下 / 抬起」传给页面，记忆只存次数和时长。不记录、不持久化、不外传具体按键。
-- **各端同步**：菜单项、设置键名、默认值、`cat.options` 字段在 mac、Windows、Linux 三端一致，`win/src/main.rs` 是照着 `mac/App.swift`、`mac/AppMenu.swift` 写的，`linux/src/main.js` 又是照着 `win/src/main.rs` 写的。改一端通常要改另外两端。
-- **`web/` 不分平台**：页面只用 `window.webkit.messageHandlers` 和 `KeyboardEvent.code`，平台差异放在外壳。新增网页到外壳的消息，三端的 `catMessage` / `on_cat_message` / `onCatMessage` 都要处理。
+- **各端接口保持兼容**：菜单项、设置键名、默认值、`cat.options` 字段在 mac、Windows、Linux 三套外壳里使用同名接口；`win/src/main.rs` 参照 `mac/App.swift`、`mac/AppMenu.swift` 写，`linux/src/main.js` 又是照着 `win/src/main.rs` 写的。当前只发布 Windows，不要求每个 PR 三端全改；改设置键名、默认值或 `cat.options` 时要顺手把另外两端源码对齐，避免未来适配返工。
+- **`web/` 不分平台**：页面只用 `window.webkit.messageHandlers` 和 `KeyboardEvent.code`，平台差异放在外壳。新增网页到外壳的消息，三端同名的 `catMessage` / `on_cat_message` / `onCatMessage` 接口要一起处理。
 - **可调参数只在 `web/tuning.js` 定义**：外壳只存与默认值不同的项，改默认值会影响所有没改过这项的用户。
 - **记忆兼容**：`web/life.js` 的 `load()` 只认已知字段，加字段要加进 `DAY_FIELDS`，旧数据缺的按 0。
 - **打包范围**：mac 和 Linux 只拷 `web/*.html`、`web/*.js`、`THREE_LICENSE`；下载页只拷 `web/index.html` 和它 `<script src>` 引用的文件，新脚本要写进这个列表。
@@ -36,12 +36,11 @@ mac 版第一次构建时会在 `signing/` 生成一张只属于你这台机器�
 
 PR 会自动跑这些检查（第一次在本仓库提 PR 的话，可能要等维护者批准后才会运行）：
 
-- 改了 `mac/` 或 `web/`：在 macOS 上构建 mac 版。
-- 改了 `win/` 或 `web/`：在 Windows 上构建安装包，安装包可以在这次运行的页面下载（未签名，装上后不会自动更新）。
-- 改了 `linux/` 或 `web/`：在 Ubuntu 上打 AppImage 和 deb，在虚拟显示器里运行打好的程序，把菜单点一遍、真的打字和拖动猫，安装包可以在这次运行的页面下载。
-- 改了 `site/`、`web/` 或 `tools/site/`：构建一遍下载页。
+- 所有 PR：`PR Check` 轻量检查（版本号格式、`win/tauri.conf.json` 指向、关键文档存在），这个检查是 `main` 分支保护的 Required check。
+- 改了 `win/` 或 `web/`：`Build` workflow 在 Windows 上构建单文件 `Pudding.exe`，产物可以在这次运行的页面下载（未签名，装上后不会自动更新）。
+- `mac/`、`linux/`、`site/` 目前没有 CI；改这些目录时按上面的本地命令自测，并在 PR 描述里写清验证方式。
 
-检查通过、维护者看过之后 squash 合入 `main`。下载页的改动合入后自动上线，App 的改动要等下次发布，发布由维护者推 tag 完成。
+检查通过、维护者看过之后 squash 合入 `main`。下载页目前由维护者按需构建和部署；App 的改动要等下次发布，发布由维护者推 tag 完成。
 
 ## Issue
 

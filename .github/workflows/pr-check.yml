@@ -1,0 +1,86 @@
+name: PR Check
+
+# 所有 PR 都跑的基础检查，不设 paths 过滤。
+# 目的：作为 main 分支保护的 Required check，覆盖纯文档 PR；
+# 代码 PR 仍由 build.yml 的 Windows 构建做额外检查。
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-check:
+    name: pr-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check version source and required docs
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const errors = [];
+
+          const readJson = (file) => {
+            try {
+              return JSON.parse(fs.readFileSync(file, 'utf8'));
+            } catch (err) {
+              errors.push(`cannot read/parse ${file}: ${err.message}`);
+              return null;
+            }
+          };
+
+          const pkg = readJson('win/package.json');
+          const version = pkg && pkg.version;
+          if (!version) {
+            errors.push('win/package.json is missing version');
+          } else if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+            errors.push(`win/package.json version "${version}" is not valid SemVer`);
+          }
+
+          const tauri = readJson('win/tauri.conf.json');
+          if (!tauri || tauri.version !== './package.json') {
+            errors.push(`win/tauri.conf.json version must be "./package.json", got ${JSON.stringify(tauri && tauri.version)}`);
+          }
+
+          const cargo = fs.existsSync('win/Cargo.toml') ? fs.readFileSync('win/Cargo.toml', 'utf8') : '';
+          const packageSection = cargo.match(/\[package\][\s\S]*?(?=\n\[|$)/);
+          const cargoVersion = packageSection && packageSection[0].match(/^version\s*=\s*"([^"]+)"/m);
+          if (!cargoVersion) {
+            errors.push('win/Cargo.toml package.version not found');
+          } else if (cargoVersion[1] !== '0.0.0') {
+            errors.push(`win/Cargo.toml package.version should stay "0.0.0" (unused), got "${cargoVersion[1]}"`);
+          }
+
+          const required = [
+            'CONTRIBUTING.md',
+            'CLA.md',
+            'LICENSE',
+            'README.md',
+            'CHANGELOG.md',
+            'SECURITY.md',
+            'CODE_OF_CONDUCT.md',
+            'docs/PROJECT_MANAGEMENT.md',
+            'docs/RELEASE_CHECKLIST.md',
+            'docs/release-notes/TEMPLATE.md',
+            '.github/pull_request_template.md',
+            '.github/ISSUE_TEMPLATE/bug.yml',
+            '.github/ISSUE_TEMPLATE/config.yml'
+          ];
+          for (const file of required) {
+            if (!fs.existsSync(file)) errors.push(`missing required file: ${file}`);
+          }
+
+          if (errors.length) {
+            for (const error of errors) console.error(`::error::${error}`);
+            process.exit(1);
+          }
+          console.log(`version ${version}: version source and required docs OK`);
+          NODE

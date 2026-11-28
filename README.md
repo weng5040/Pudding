@@ -4,7 +4,7 @@
 
 Pudding 是 [KeyCat](https://github.com/ElloboDK/KeyCat) 最后一份公开源码（v1.1.3，GPL-3.0）的复刻分支：改名、只构建和发布 Windows 版，之后按自己的需要精简与加功能。Linux 与 macOS 的构建脚本仍保留在仓库里，作为以后跨平台发布的接口，暂不进入 CI。
 
-上游已于 2026-11-26 抹掉 Git 历史并闭源。本仓库基于闭源前最后一份完整源码，另有一个 `reference/upstream-1.3.2-decompiled` 分支存放反编译 1.3.2 安装包得到的还原产物，仅作功能对照参考。
+上游已于 2026-11-26 抹掉 Git 历史并闭源。本仓库基于闭源前最后一份完整源码；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录或分支，仅作功能对照参考，不参与产品构建、不合并、不推送。
 
 ## 安装（Windows）
 
@@ -88,6 +88,10 @@ site/    下载页（预留）
 assets/  README 和下载页用的动图
 tools/   开发用脚本：serve.py 起本地服务，其余脚本生成动图、截图对比
 ```
+
+## 参与贡献
+
+本地开发、代码约束和 PR 检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；分支、Issue、版本和发布流程见 [docs/PROJECT_MANAGEMENT.md](docs/PROJECT_MANAGEMENT.md)。
 
 ## 许可
 
