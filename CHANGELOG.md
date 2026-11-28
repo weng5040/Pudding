@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [0.0.5-beta.1] - 2026-11-28
+
 ### Changed
 
 - 发布策略改为「beta 集成分支 + main 稳定分支」：功能、修复、文档先进入 `beta`；测试版本发 `vX.Y.Z-beta.N` Pre-release；测试通过后经 `beta → main` 发布 PR 发正式版。
@@ -67,7 +71,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.4...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.5-beta.1...HEAD
+[0.0.5-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.5-beta.1
 [0.0.4]: https://github.com/weng5040/Pudding/releases/tag/v0.0.4
 [0.0.3]: https://github.com/weng5040/Pudding/releases/tag/v0.0.3
 [0.0.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.2
