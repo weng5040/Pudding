@@ -597,7 +597,7 @@ function updateLook() {
     case 'ready': return [`重启并更新到 v${u.version}`, true, true];
     case 'downloading': return [u.percent != null ? `正在下载 ${u.percent}%` : '正在下载更新…', false];
     case 'checking': return ['正在检查…', false];
-    case 'current': return ['已是最新版本', false];
+    case 'current': return ['已是最新版本', true];
     case 'failed': return ['检查失败，重试'];
     case 'off': return [u.note || '不自动更新', false];
     default: return ['检查更新'];
