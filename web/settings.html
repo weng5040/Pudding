@@ -599,6 +599,7 @@ function updateLook() {
     case 'checking': return ['正在检查…', false];
     case 'current': return ['已是最新版本', true];
     case 'failed': return ['检查失败，重试'];
+    case 'manual': return ['手动下载测试版', true, true];
     case 'off': return [u.note || '不自动更新', false];
     default: return ['检查更新'];
   }
@@ -637,9 +638,13 @@ function updateLook() {
   c = card(p, '关于');
   const about = row(c, 'Pudding');
   updates.push(() => { about.head.firstChild.textContent = h().version ? `Pudding v${h().version}` : 'Pudding'; });
-  stateButton(about, updateLook, () => send({ run: h().update?.state === 'ready' ? 'install' : 'update' }));
+  stateButton(about, updateLook, () => send({ run: h().update?.state === 'ready' ? 'install' : h().update?.state === 'manual' ? 'releases' : 'update' }));
+  const manualHint = el('div', 'hint', 'Beta 测试版不自动更新。请到 GitHub Releases 下载最新测试版并手动替换。');
+  manualHint.style.whiteSpace = 'pre-line';
+  updates.push(() => { manualHint.hidden = h().update?.state !== 'manual'; });
   const notes = el('div', 'hint');
   notes.style.whiteSpace = 'pre-line';
+  about.append(manualHint);
   about.append(notes);
   // Problems the app found, such as a keyboard hook that did not start.
   updates.push(() => { notes.textContent = (h().notes || []).join('\n'); notes.hidden = !h().notes?.length; });
