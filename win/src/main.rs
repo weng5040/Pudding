@@ -49,6 +49,8 @@ const TRAY: &str = "tray";
 const DEV: bool = cfg!(debug_assertions);
 /// tauri.conf.json `identifier`, which names the app data folder in %APPDATA%.
 const IDENTIFIER: &str = "com.weng5040.pudding";
+/// Beta builds update by hand; stable builds use tauri-plugin-updater.
+const RELEASES_URL: &str = "https://github.com/weng5040/Pudding/releases";
 
 // The web scene talks to its host through `window.webkit.messageHandlers.<name>.postMessage`,
 // the WKWebView bridge the mac build uses. Recreate that shape on top of Tauri IPC so the frontend
@@ -71,6 +73,8 @@ enum UpdateState {
     Ready(String),
     Current,
     Failed,
+    /// Pre-release builds do not use the updater; the settings page links to Releases instead.
+    Manual,
 }
 
 struct Drag {
@@ -907,11 +911,39 @@ fn run_settings_action(app: &AppHandle, action: &str) {
         "admin" => toggle_admin(app),
         "privacyAccess" => {}
         "relaunch" => app.restart(),
-        "update" | "update:check" => {
-            tauri::async_runtime::spawn(check_for_updates(app.clone(), true));
-        }
+        "update" | "update:check" => request_update_check(app),
         "install" | "update:install" => install_update(app),
+        "releases" => open_releases(),
         _ => log(&format!("unknown settings action: {action}")),
+    }
+}
+
+/// PUDDING-FORK[F012] Beta / Pre-release 版本不使用稳定版 updater；`releases/latest` 指向稳定
+/// 通道，检查 beta 会漏掉测试版，或用稳定版覆盖测试版。测试版只提示手动到 Releases 下载。
+fn is_prerelease(version: &str) -> bool {
+    version.split_once('-').is_some()
+}
+
+fn request_update_check(app: &AppHandle) {
+    if is_prerelease(&app.package_info().version.to_string()) {
+        open_releases();
+    } else {
+        tauri::async_runtime::spawn(check_for_updates(app.clone(), true));
+    }
+}
+
+fn open_releases() {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", RELEASES_URL])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new("open").arg(RELEASES_URL).spawn();
     }
 }
 
@@ -1117,9 +1149,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                     let _ = if show { window.show() } else { window.hide() };
                 }
             }
-            "update:check" => {
-                tauri::async_runtime::spawn(check_for_updates(app.clone(), true));
-            }
+            "update:check" => request_update_check(app),
             "update:install" => install_update(app),
             "quit" => app.exit(0),
             _ => {}
@@ -1248,6 +1278,7 @@ fn host_state(app: &AppHandle) -> Value {
         UpdateState::Checking => json!({ "state": "checking" }),
         UpdateState::Current => json!({ "state": "current" }),
         UpdateState::Failed => json!({ "state": "failed" }),
+        UpdateState::Manual => json!({ "state": "manual", "url": RELEASES_URL }),
         UpdateState::Idle => json!({ "state": "idle" }),
     };
     json!({
@@ -1593,6 +1624,10 @@ async fn check_for_updates(app: AppHandle, manual: bool) -> bool {
     if DEV {
         return true;
     }
+    if is_prerelease(&app.package_info().version.to_string()) {
+        set_update(&app, UpdateState::Manual);
+        return false;
+    }
     {
         let h = host(&app);
         if matches!(h.update, UpdateState::Checking | UpdateState::Downloading(..) | UpdateState::Ready(_)) {
@@ -1724,6 +1759,9 @@ fn stage_portable_update(_version: &str, _bytes: &[u8]) -> Result<(), String> {
 }
 
 fn start_update_checks(app: &AppHandle) {
+    if is_prerelease(&app.package_info().version.to_string()) {
+        return;
+    }
     let app = app.clone();
     thread::spawn(move || {
         const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
@@ -1765,7 +1803,11 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         held: HashMap::new(),
         last_held_check: Instant::now(),
         autostart: if DEV { Mode::Off } else { autostart::current() },
-        update: UpdateState::Idle,
+        update: if is_prerelease(&app.package_info().version.to_string()) {
+            UpdateState::Manual
+        } else {
+            UpdateState::Idle
+        },
         downloaded: None,
         page_failed: false,
     }));
@@ -1782,7 +1824,9 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     start_pump(app);
     // Built after the hook came up, so a failed hook shows in the menu.
     rebuild_menu(app);
-    start_update_checks(app);
+    if !is_prerelease(&app.package_info().version.to_string()) {
+        start_update_checks(app);
+    }
     sync_autostart(app);
     log(&format!("started v{} elevated={}", app.package_info().version, elevate::is_elevated()));
     Ok(())
