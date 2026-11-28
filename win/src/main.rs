@@ -761,7 +761,7 @@ fn update_click_targets(app: &AppHandle) {
 // MARK: Bridge
 
 #[tauri::command]
-fn host_message(app: AppHandle, webview: Webview, channel: String, message: Value) {
+async fn host_message(app: AppHandle, webview: Webview, channel: String, message: Value) {
     match (webview.label(), channel.as_str()) {
         (label, "cat") => {
             if let Some(label) = cat_label(label) {
