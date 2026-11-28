@@ -10,7 +10,7 @@
   const { Spring } = K;
   // `role`: 'both', or with two cats 'keys' (this one only types) and 'mouse' (this one only works
   // the mouse). `persist`: whether this cat writes the shared memory.
-  const opts = { privacy: false, sleepAfter: 60, sound: false, festival: true, cup: true, pomodoro: false,
+  const opts = { privacy: false, sleepAfter: 60, sound: false, keySound: 'off', volume: 0.6, festival: true, cup: true, pomodoro: false,
     role: 'both', persist: true, outfit: null };
   const S = {
     lastInput: now(), lastKey: -100, lastMouse: -100, mouseDown: false,
@@ -286,6 +286,7 @@
     if (down && code === 'CapsLock') setTimeout(() => key(code, false), 120);
     if (!down) {
       if (tailTap.key === k) { tailTap.down = false; return; }
+      if (k.down) sound.key(code, false);
       k.down = false;
       for (const p of Object.values(paws)) if (p.key === k) p.down = false;
       return;
@@ -295,6 +296,7 @@
     wake(t);
     S.keysQuietSince = t;
     if (k.down || (tailTap.key === k && tailTap.down)) return;
+    sound.key(code, true);
     if (blocking()) {
       k.down = true;
       S.lastKey = t;
@@ -995,6 +997,8 @@
     S.purr = clamp(P.purr.x, 0, 1);
     S.breath += dt * mix(0.45, 0.38, S.purr);
     sound.enabled = opts.sound;
+    sound.keys = opts.keySound;
+    sound.volume = opts.volume;
     sound.purr(S.purr, S.breath);
     if (S.purr > 0.7 && t > S.nextHeart) { S.nextHeart = t + 1.4; heart(t, 0.16); }
     if (S.purr > 0.02) S.busyUntil = Math.max(S.busyUntil, t + 0.5);

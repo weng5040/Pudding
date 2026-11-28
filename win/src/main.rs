@@ -145,6 +145,10 @@ struct Settings {
     tune: Value,
     scale: f64,
     sound: bool,
+    /// The keyboard click voice: off, blue, red, typewriter, paw, bubble, musicbox.
+    key_sound: String,
+    /// Master volume for the clicks and the purr, 0..1.
+    volume: f64,
     festival: bool,
     cup: bool,
     second_cat: bool,
@@ -184,6 +188,8 @@ impl Host {
             tune: self.store.get("tune").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({})),
             scale: self.scale(),
             sound: self.store.get("sound") == Some(&Value::Bool(true)),
+            key_sound: text("keySound", "off"),
+            volume: number("volume").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.6),
             festival: self.store.get("festival") != Some(&Value::Bool(false)),
             cup: self.store.get("cup") != Some(&Value::Bool(false)),
             second_cat: self.store.get("secondCat") == Some(&Value::Bool(true)),
@@ -302,6 +308,8 @@ fn options(app: &AppHandle, label: &str) -> Value {
         "sleepAfter": if s.sleep_after > 0.0 { s.sleep_after } else { 1e9 },
         "tune": s.tune,
         "sound": s.sound,
+        "keySound": s.key_sound,
+        "volume": s.volume,
         "festival": s.festival,
         "cup": s.cup,
         "pomodoro": main && pomodoro,
@@ -860,6 +868,20 @@ fn on_settings_message(app: &AppHandle, body: &Value) {
             h.store.set("tune", merged);
         }
         push_options(app);
+    } else if let Some(set) = body.get("set").and_then(Value::as_object) {
+        // The settings page writes one value at a time, under the names it shows. A pattern and
+        // the second cat's coat are stored under their owner's key, not as plain top-level names.
+        let mut h = host(app);
+        for (key, value) in set {
+            let key = match key.as_str() {
+                "pattern" => format!("pattern.{}", h.store.get("coat").and_then(Value::as_str).unwrap_or("black")),
+                "coat2" => "cat2.coat".to_string(),
+                other => other.to_string(),
+            };
+            h.store.set(&key, value.clone());
+        }
+        drop(h);
+        push_options(app);
     } else if let Some(preset) = body.get("preset").filter(|p| p.is_object()) {
         // A personality replaces every saved value at once.
         host(app).store.set("tune", preset.clone());
@@ -1271,7 +1293,9 @@ fn open_settings(app: &AppHandle) {
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 let tune = host(window.app_handle()).settings().tune;
+                let look = options(window.app_handle(), PANEL);
                 let _ = window.eval(format!("initTune({tune})"));
+                let _ = window.eval(format!("initSettings({look})"));
             }
         })
         .build();

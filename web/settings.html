@@ -23,6 +23,8 @@
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
     background: var(--accent); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--accent); cursor: pointer; }
   input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
+  select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 6px; outline: none; }
   .row.off { opacity: 0.45; }
   .bar { display: flex; gap: 8px; margin-top: 16px; }
   button { flex: 1; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--card);
@@ -38,6 +40,10 @@
 </style>
 </head>
 <body>
+<h2>外观</h2>
+<div class="card" id="look"></div>
+<h2>声音</h2>
+<div class="card" id="sound"></div>
 <h2>性格</h2>
 <div class="card">
   <div class="presets" id="presets"></div>
@@ -154,6 +160,96 @@ function set(it, v) {
 
 // Called by the app with the values that differ from the defaults.
 window.initTune = saved => { Object.assign(values, TUNING, saved); show(); };
+
+// MARK: 外观与声音
+// These live in the same store as the cat's options; the page writes one value at a time and
+// the app pushes the new options to the cat window.
+const LOOK_SCHEMA = [
+  ['style', '风格', [['2d', '贴纸'], ['3d', '立体']]],
+  ['coat', '毛色', [['black', '黑猫'], ['tuxedo', '奶牛'], ['orange', '橘猫'], ['grey', '灰猫'], ['white', '白猫'],
+    ['calico', '三花'], ['siamese', '暹罗'], ['ragdoll', '布偶'], ['devon', '德文卷'], ['silver', '银渐层'], ['lihua', '狸花']]],
+  ['pattern', '花纹', [['auto', '随毛色'], ['tabby', '条纹'], ['solid', '纯色']]],
+  ['eye', '眼睛', [['auto', '随毛色'], ['gold', '金色'], ['green', '绿色'], ['blue', '蓝色'], ['amber', '琥珀'], ['copper', '铜色'], ['odd', '异瞳']]],
+  ['shine', '眼神光', [['none', '无'], ['classic', '经典'], ['sparkle', '闪烁']]],
+  ['collar', '项圈', [['none', '不戴'], ['red', '红色'], ['blue', '蓝色'], ['pink', '粉色'], ['green', '绿色']]],
+  ['gloves', '手套', [['auto', '随毛色'], ['white', '白色'], ['black', '黑色'], ['pink', '粉色']]],
+  ['blush', '腮红', 'toggle'],
+  ['whiskers', '胡须', 'toggle'],
+  ['softPoints', '重点色渐变', 'toggle'],
+];
+const SOUND_SCHEMA = [
+  ['keySound', '键盘音效', [['off', '关'], ['blue', '青轴'], ['red', '红轴'], ['typewriter', '打字机'], ['paw', '肉垫'], ['bubble', '气泡'], ['musicbox', '八音盒']]],
+  ['volume', '音量', 'range'],
+];
+let settings = {};
+
+function write(key, value) {
+  settings[key] = value;
+  send({ set: { key, value } });
+}
+
+function addSettingRow(card, it) {
+  const [key, label, kind] = it;
+  const row = document.createElement('div');
+  row.className = 'row';
+  const head = document.createElement('div');
+  head.className = 'head';
+  const name = document.createElement('label');
+  name.textContent = label;
+  head.append(name);
+  if (kind === 'toggle') {
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.dataset.key = key;
+    input.addEventListener('change', () => write(key, input.checked));
+    head.append(input);
+    row.append(head);
+  } else if (kind === 'range') {
+    const value = document.createElement('span');
+    value.className = 'value';
+    head.append(value);
+    const input = document.createElement('input');
+    input.type = 'range';
+    Object.assign(input, { min: 0, max: 1, step: 0.05 });
+    input.dataset.key = key;
+    input.addEventListener('input', () => {
+      value.textContent = Math.round(input.value * 100) + '%';
+      write(key, Number(input.value));
+    });
+    row.append(head, input);
+  } else {
+    const select = document.createElement('select');
+    select.dataset.key = key;
+    for (const [v, text] of kind) {
+      const option = document.createElement('option');
+      option.value = v;
+      option.textContent = text;
+      select.append(option);
+    }
+    select.addEventListener('change', () => write(key, select.value));
+    head.append(select);
+    row.append(head);
+  }
+  card.append(row);
+}
+
+for (const it of LOOK_SCHEMA) addSettingRow(document.getElementById('look'), it);
+for (const it of SOUND_SCHEMA) addSettingRow(document.getElementById('sound'), it);
+
+// Called by the app once the window is up, with the values the cat is running with.
+window.initSettings = current => {
+  settings = { ...current };
+  for (const el of document.querySelectorAll('[data-key]')) {
+    const value = settings[el.dataset.key];
+    if (value === undefined || value === null) continue;
+    if (el.type === 'checkbox') el.checked = !!value;
+    else if (el.type === 'range') {
+      el.value = value;
+      const out = el.closest('.row').querySelector('.value');
+      if (out) out.textContent = Math.round(value * 100) + '%';
+    } else el.value = value;
+  }
+};
 
 render();
 show();
