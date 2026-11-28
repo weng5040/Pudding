@@ -1,13 +1,26 @@
 # 参与开发
 
-欢迎提 Issue 和 PR。流程是普通的 fork 加 PR：
+欢迎提 Issue 和 PR。仓库采用「beta 集成分支 + main 稳定分支」：
+
+```text
+feature/* 或 fix/* ──PR──> beta ──beta tag──> 测试
+                              │
+                              └──多轮修复──> beta ──PR──> main ──正式 tag──> 发布
+```
+
+## 提 PR 的流程
 
 ```sh
 git clone https://github.com/<你的用户名>/Pudding.git
-cd Pudding && git switch -c <分支名>
+cd Pudding
+git remote add upstream https://github.com/weng5040/Pudding.git
+git fetch upstream
+git switch -c <分支名> upstream/beta
 ```
 
-改完推到你的 fork，向 `weng5040/Pudding` 的 `main` 开 PR。第一次提 PR 时 CLA 机器人会在 PR 下留言，读一下 [CLA.md](CLA.md)，同意的话按它的提示回复那句话就签好了，以后的 PR 不用再签。签了 CLA，你仍保留自己代码的版权。
+改完推到你的 fork，向 `weng5040/Pudding` 的 **`beta`** 分支开 PR，不要直接向 `main` 开 PR。`main` 只接受由维护者从 `beta` 发起的发布 PR，误提到 `main` 会被 `Main PR Guard` 拦下。
+
+第一次提 PR 时 CLA 机器人会在 PR 下留言，读一下 [CLA.md](CLA.md)，同意的话按它的提示回复那句话就签好了，以后的 PR 不用再签。签了 CLA，你仍保留自己代码的版权。
 
 ## 本地开发
 
@@ -36,11 +49,12 @@ mac 版第一次构建时会在 `signing/` 生成一张只属于你这台机器�
 
 PR 会自动跑这些检查（第一次在本仓库提 PR 的话，可能要等维护者批准后才会运行）：
 
-- 所有 PR：`PR Check` 轻量检查（版本号格式、`win/tauri.conf.json` 指向、关键文档存在），这个检查是 `main` 分支保护的 Required check。
+- 所有 PR：`PR Check` 轻量检查（版本号格式、`win/tauri.conf.json` 指向、关键文档存在），这个检查是 `beta` 和 `main` 分支保护的 Required check。
 - 改了 `win/` 或 `web/`：`Build` workflow 在 Windows 上构建单文件 `Pudding.exe`，产物可以在这次运行的页面下载（未签名，装上后不会自动更新）。
+- 向 `main` 提 PR：`Main PR Guard / only-beta` 会检查来源分支必须是 `beta`。
 - `mac/`、`linux/`、`site/` 目前没有 CI；改这些目录时按上面的本地命令自测，并在 PR 描述里写清验证方式。
 
-检查通过、维护者看过之后 squash 合入 `main`。下载页目前由维护者按需构建和部署；App 的改动要等下次发布，发布由维护者推 tag 完成。
+检查通过、维护者看过之后 squash 合入 `beta`。beta 经过多轮 tag 测试后，由维护者发 `beta -> main` 的发布 PR，用 merge commit 合入 `main`，再从 `main` 打正式 tag。
 
 ## Issue
 
