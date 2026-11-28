@@ -6,7 +6,10 @@
 
 ## [Unreleased]
 
-（暂无）
+### Added
+
+- 新增 `docs/FORK_NOTES.md`：记录 Pudding 相对上游 KeyCat 的修改、精简和新增，统一使用 `PUDDING-FORK[Fxxx]` 标记。
+- 新增 `docs/UPSTREAM_SYNC.md` 与 `tools/fork-sync/compare.mjs`：KeyCat 发新版本后生成新增 / 修改 / 删除文件报告，辅助选择性移植。
 
 ## [0.0.5-beta.1] - 2026-11-28
 

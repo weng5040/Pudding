@@ -90,12 +90,12 @@ linux/   Linux 外壳（Electron）：托盘、自动更新、AppImage 和 deb �
          （Rust，XInput2）（预留）
 site/    下载页（预留）
 assets/  README 和下载页用的动图
-tools/   开发用脚本：serve.py 起本地服务，其余脚本生成动图、截图对比
+tools/   开发用脚本：serve.py 起本地服务，其余脚本生成动图、截图对比；fork-sync/ 对比 KeyCat 上游版本
 ```
 
 ## 参与贡献
 
-本地开发、代码约束和 PR 检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；分支、Issue、版本和发布流程见 [docs/PROJECT_MANAGEMENT.md](docs/PROJECT_MANAGEMENT.md)。
+本地开发、代码约束和 PR 检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；分支、Issue、版本和发布流程见 [docs/PROJECT_MANAGEMENT.md](docs/PROJECT_MANAGEMENT.md)；与上游 KeyCat 的功能差异记录在 [docs/FORK_NOTES.md](docs/FORK_NOTES.md)，新版本对照方法见 [docs/UPSTREAM_SYNC.md](docs/UPSTREAM_SYNC.md)。
 
 ## 许可
 
