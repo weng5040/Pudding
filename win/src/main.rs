@@ -1417,12 +1417,14 @@ fn open_settings(app: &AppHandle) {
             // The settings page is a fixed-width, vertically resizable panel. Tauri's
             // `inner_size` above is in logical pixels, which becomes 694 px wide at 125%
             // scaling; use physical pixels here so the client area is 555 px on every DPI.
-            let _ = window.set_size(tauri::PhysicalSize::new(555, 1111));
             let _ = window.set_min_size(Some(tauri::PhysicalSize::new(555, 480)));
             let _ = window.set_max_size(Some(tauri::PhysicalSize::new(555, 10000)));
             let _ = window.set_resizable(true);
-            let _ = window.center();
             let _ = window.show();
+            // Apply the physical size after showing: the builder's logical `inner_size`
+            // is otherwise re-applied by the window manager when the hidden window is shown.
+            let _ = window.set_size(tauri::PhysicalSize::new(555, 1111));
+            let _ = window.center();
             let _ = window.set_focus();
             hide_on_close(window);
         }
