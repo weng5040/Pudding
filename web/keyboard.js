@@ -577,6 +577,7 @@
     crema: "#a77a52"
   };
   K.scene.add(_0x3285a8);
+  _0x3285a8.visible = false;
   K.cup = {
     group: _0x3285a8,
     home: _0x2ec0d6,

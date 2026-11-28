@@ -43,10 +43,11 @@
 | F003 | 改造 | 品牌、应用标识、仓库链接改为 Pudding / weng5040 | KeyCat `v1.3.2` | `win/tauri.conf.json`、`web/*`、`site/*`、`README.md` | 生效中 | `com.weng5040.pudding`、`%APPDATA%\com.weng5040.pudding\`、页面标题与文案 |
 | F004 | 新增 | beta 集成分支 + main 稳定分支 + `Main PR Guard` | Pudding 本地流程 | `.github/workflows/build.yml`、`.github/workflows/main-pr-guard.yml`、`CONTRIBUTING.md`、`docs/PROJECT_MANAGEMENT.md` | 生效中 | 功能/修复先合 `beta`，beta 测试通过后再走 `beta -> main` 发布 |
 | F005 | 修复 / 改造 | 设置窗口固定 555px 宽、仅高度可调；关闭只隐藏 | KeyCat 默认 555×1111（逻辑像素） | `win/src/main.rs` 的 `open_settings`、`hide_on_close` | 生效中 | 125% DPI 下 555 逻辑像素会变成约 694px，改用 `PhysicalSize` 固定物理像素；重开复用同一个 WebView2 |
-| F006 | 精简 | 投喂页删除微信赞赏码，只保留项目主页链接 | KeyCat `v1.3.2` 的 `feed.html` | `web/feed.html` | 生效中 | 页面不接支付、不上传任何内容 |
+| F006 | 精简 | 投喂罐罐功能整体移除（页面、菜单、状态字段一并删除） | KeyCat `v1.3.2` 的 `feed.html` | `web/feed.html`（已删除）、`win/src/main.rs` | 已移除 | 不接支付、不保留入口 |
 | F007 | 待处理 | 下载页仍是三平台旧文案，Windows 链接写成 `Pudding-Windows-Setup.exe`，实际资产是 `Pudding.exe` | Pudding 自身 `v0.0.5-beta.1` | `site/index.html` | 待处理 | 后续把下载页收敛为 Windows 单平台，并修正资产名 |
 | F008 | 新增 | 项目管理手册、发布检查清单、PR 模板 | Pudding 本地流程 | `docs/PROJECT_MANAGEMENT.md`、`docs/RELEASE_CHECKLIST.md`、`.github/pull_request_template.md` | 生效中 | 单人维护的轻量流程 |
 | F009 | 新增 | Fork 差异台账与上游对比工具 | Pudding 本地流程 | `docs/FORK_NOTES.md`、`docs/UPSTREAM_SYNC.md`、`tools/fork-sync/compare.mjs` | 生效中 | 每次 KeyCat 发新版后按本文档第 4 节流程核对 |
+| F010 | 精简 | 删除第二只猫、番茄钟、投喂罐罐、桌上杯子及全部开关 | KeyCat `v1.3.2` | `win/src/main.rs`、`web/settings.html`、`web/tuning.js`、`web/behavior.js`、`web/keyboard.js`、`web/stats.html` | 生效中 | 功能与入口全部移除；键盘主题中的 `cup` 颜色键是合法配色字段，保留 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 
@@ -55,9 +56,9 @@
 | 桌面猫动画、键盘跟随、鼠标互动 | 有 | 已移植 | `web/cat.js`、`web/behavior.js` 等 |
 | 五页设置窗口（外观 / 桌面 / 习性 / 提醒 / 系统） | 有 | 已移植 | 见 F005 的窗口尺寸差异 |
 | 自定义猫 / 自定义键盘，各最多 8 个 | 有 | 已移植 | `custom.html`、`custom.js`、`boards.js` |
-| 投喂页 | 有 | 已移植 | 见 F006 的赞赏码精简 |
+| 投喂页 | 有 | 已删除 | 见 F006，页面、菜单和状态字段整体移除 |
 | 今日小结、录制 3 秒 GIF | 有 | 已移植 | `stats.html`、`gif.js` |
-| 番茄钟、第二只猫 | 有 | 已移植 | `web/life.js`、`web/tuning.js` |
+| 番茄钟、第二只猫 | 有 | 已删除 | 见 F010，相关状态字段、菜单和调参项一并移除 |
 | 三平台发布（Windows / macOS / Linux） | 有 | 仅 Windows | 见 F001 |
 | NSIS 安装器与安装式自动更新 | 有 | 单文件自替换 | 见 F002 |
 | KeyCat 品牌与 `com.ellobok.keycat` 标识 | 有 | 已替换为 Pudding | 见 F003 |

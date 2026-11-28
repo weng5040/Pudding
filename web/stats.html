@@ -101,8 +101,7 @@ function summary(mem) {
     fish: Math.floor(n('keys') / FISH_PER),
     stats: [
       ['按键', n('keys'), '下'], ['被摸', n('pets'), '次'], ['打盹', Math.round(n('napSec') / 60), '分钟'],
-      ['推掉杯子', n('pushes'), '个'], ['起身休息', n('breaks'), '次'],
-      ['番茄钟', n('focus'), '个'], ['互相慢眨眼', n('blinks'), '次'],
+      ['起身休息', n('breaks'), '次'],
     ],
     level: LEVELS[i][1],
     progress: next ? (mem.bond - LEVELS[i][0]) / (next[0] - LEVELS[i][0]) : 1,
