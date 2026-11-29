@@ -53,6 +53,7 @@
 | F013 | 修复 | 多键按住时松开最新键，爪子直接短移到该爪仍按住的上一键，不再先收爪再伸出 | KeyCat issue #43 的 v1.2.0 修复仍保留 0.1s 抬爪延迟 | `web/behavior.js` 的 `keyup` 回退分支、`web/keyboard.js` 的 `releaseAll` | 生效中 | 若上一键已按住超过 0.1s，立即接管当前 `paw.key`，保留短移动动画；快速连击仍走原有 0.1s 防抖 |
 | F014 | 修复 | 多字符键帽提示按实际文字宽度生成画布，并在屏幕左右边缘自动内收 | KeyCat `v1.3.2` 固定 256px 多字符画布且不做边缘钳制 | `web/core.js` 的 `K.labelTexture`、`web/behavior.js` 的键帽提示更新循环 | 生效中 | 解决 Esc / 右侧键提示过宽、靠边被截断的问题；单字符键保持原尺寸 |
 | F015 | 新增 | 悬停淡出：指针在猫身上时按帧平滑降低整个画布透明度，移开平滑恢复；可设置悬停透明度和淡出时长 | Pudding 本地需求 issue #17 | `win/src/main.rs` 的 `Settings` / `options` / `settings_values`、`web/settings.html`、`web/cat.js`、`web/behavior.js` | 生效中 | 默认关闭；使用 `hoverFade` / `hoverOpacity` / `fadeMs` 三个设置键；悬停透明度是相对基础透明度的比例（0–100%），关闭开关时两个子项隐藏 |
+| F016 | 新增 | 鼠标穿透下按住 Alt 达到设定时长后临时接管点击，松开立即恢复；拖动中松开不打断本次拖拽 | Pudding 本地需求 issue #18 | `win/src/main.rs` 的 `Settings` / `Host` / `on_input` / `update_alt_bypass` / `update_click_targets` / `build_menu`、`web/settings.html` | 生效中 | 设置键 `altBypass`（默认关闭）、`altHoldMs`（默认 3000ms）；Alt+F4 / Alt+Tab 等组合键不触发，丢失 key-up 时 500ms 兜底恢复 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 

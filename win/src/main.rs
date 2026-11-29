@@ -113,6 +113,12 @@ struct Host {
     /// Keys the page thinks are down, by hook `id` (see release_lost_keys).
     held: HashMap<u32, Held>,
     last_held_check: Instant,
+    /// When Alt went down; the long-press bypass starts its countdown here.
+    alt_since: Option<Instant>,
+    /// Alt was held long enough while click-through was active.
+    alt_taken_over: bool,
+    /// Another key was pressed during this Alt hold (Alt+Tab, Alt+F4, AltGr, ...).
+    alt_combo: bool,
     autostart: Mode,
     update: UpdateState,
     downloaded: Option<(Update, Vec<u8>)>,
@@ -144,6 +150,10 @@ struct Settings {
     fade_ms: f64,
     privacy: bool,
     click_through: bool,
+    /// Hold Alt while click-through is on to temporarily take clicks back.
+    alt_bypass: bool,
+    /// How long Alt has to be held before the temporary takeover starts.
+    alt_hold_ms: f64,
     run_as_admin: bool,
     sleep_after: f64,
     tune: Value,
@@ -193,6 +203,8 @@ impl Host {
             fade_ms: number("fadeMs").filter(|v| (100.0..=2000.0).contains(v)).unwrap_or(300.0),
             privacy: self.store.get("privacy") == Some(&Value::Bool(true)),
             click_through: self.store.get("clickThrough") == Some(&Value::Bool(true)),
+            alt_bypass: self.store.get("altBypass") == Some(&Value::Bool(true)),
+            alt_hold_ms: number("altHoldMs").filter(|v| (500.0..=30000.0).contains(v)).unwrap_or(3000.0),
             run_as_admin: self.store.get("runAsAdmin") == Some(&Value::Bool(true)),
             sleep_after: number("sleepAfter").unwrap_or(60.0),
             tune: self.store.get("tune").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({})),
@@ -492,6 +504,7 @@ fn tick(app: &AppHandle) {
         return;
     }
     release_lost_keys(app);
+    update_alt_bypass(app);
     let Ok(pointer) = app.cursor_position() else { return };
     let windows = panels(app);
     if let Some(drag) = host(app).drag.as_mut() {
@@ -642,9 +655,14 @@ fn panel_under_pointer(app: &AppHandle) -> Option<(&'static str, WebviewWindow, 
     })
 }
 
+fn is_alt(vk: u32) -> bool {
+    matches!(vk, 0x12 | 0xA4 | 0xA5)
+}
+
 fn on_input(app: &AppHandle, input: Input) {
     match input {
         Input::Key { id, vk, code, down } => {
+            let mut alt_released = false;
             {
                 let mut h = host(app);
                 // Autorepeat: one paw press per physical press.
@@ -652,11 +670,31 @@ fn on_input(app: &AppHandle, input: Input) {
                     if h.held.contains_key(&id) {
                         return;
                     }
+                    if is_alt(vk) {
+                        if h.alt_since.is_none() {
+                            h.alt_since = Some(Instant::now());
+                            h.alt_combo = false;
+                        }
+                    } else if h.alt_since.is_some() {
+                        // Alt+Tab, Alt+F4, AltGr and other chords must not turn into a takeover.
+                        h.alt_combo = true;
+                    }
                     h.held.insert(id, Held { vk, code, since: Instant::now() });
                 } else {
+                    if is_alt(vk) {
+                        h.alt_since = None;
+                        h.alt_combo = false;
+                        if h.alt_taken_over {
+                            h.alt_taken_over = false;
+                            alt_released = true;
+                        }
+                    }
                     h.held.remove(&id);
                 }
                 h.key_events += 1;
+            }
+            if alt_released {
+                update_click_targets(app);
             }
             if let Some(code) = code {
                 js(app, &format!("cat.key('{code}',{down})"));
@@ -665,6 +703,36 @@ fn on_input(app: &AppHandle, input: Input) {
         Input::Button { button, down } => on_button(app, button, down),
         // Feed the wheel like a vertical mouse move, as the mac build does.
         Input::Wheel(notches) => host(app).pending_delta.1 += -notches * 0.4,
+    }
+}
+
+/// Turns a long Alt hold into a temporary click-through pause, and drops it as soon as the
+/// setting or the key goes away. The actual window state is applied in update_click_targets.
+fn update_alt_bypass(app: &AppHandle) {
+    let (enabled, click_through, hold_ms) = {
+        let h = host(app);
+        let s = h.settings();
+        (s.alt_bypass, s.click_through, s.alt_hold_ms)
+    };
+    let mut changed = false;
+    {
+        let mut h = host(app);
+        if !enabled || !click_through {
+            h.alt_since = None;
+            h.alt_combo = false;
+            if h.alt_taken_over {
+                h.alt_taken_over = false;
+                changed = true;
+            }
+        } else if let Some(since) = h.alt_since {
+            if !h.alt_combo && !h.alt_taken_over && since.elapsed() >= Duration::from_millis(hold_ms as u64) {
+                h.alt_taken_over = true;
+                changed = true;
+            }
+        }
+    }
+    if changed {
+        update_click_targets(app);
     }
 }
 
@@ -681,6 +749,7 @@ struct Held {
 /// the mac build does, a key held for a while is checked against the keyboard itself twice a
 /// second, and let go if it is not actually down.
 fn release_lost_keys(app: &AppHandle) {
+    let mut alt_released = false;
     let lost: Vec<Option<&'static str>> = {
         let mut h = host(app);
         if h.last_held_check.elapsed() < Duration::from_millis(500) {
@@ -693,16 +762,31 @@ fn release_lost_keys(app: &AppHandle) {
             .filter(|(_, key)| key.since.elapsed() > Duration::from_millis(400) && !hook::is_down(key.vk))
             .map(|(id, _)| *id)
             .collect();
+        // Alt may be consumed by a system gesture (Alt+Tab) and never send its key-up.
+        if !hook::is_down(0x12) && !hook::is_down(0xA4) && !hook::is_down(0xA5) {
+            h.alt_since = None;
+            h.alt_combo = false;
+            if h.alt_taken_over {
+                h.alt_taken_over = false;
+                alt_released = true;
+            }
+        }
         ids.iter().filter_map(|id| h.held.remove(id)).map(|key| key.code).collect()
     };
     for code in lost.into_iter().flatten() {
         js(app, &format!("cat.key('{code}',false)"));
     }
+    if alt_released {
+        update_click_targets(app);
+    }
 }
 
 fn on_button(app: &AppHandle, button: Button, down: bool) {
     if down {
-        let click_through = host(app).settings().click_through;
+        let click_through = {
+            let h = host(app);
+            h.settings().click_through && !h.alt_taken_over
+        };
         if !click_through {
             if let Some((label, window, pointer)) = panel_under_pointer(app) {
                 let hit = host(app).cats.get(label).map(|cat| cat.hit.clone()).unwrap_or_default();
@@ -767,7 +851,8 @@ fn update_click_targets(app: &AppHandle) {
             if h.drag.as_ref().is_some_and(|drag| drag.label == label) {
                 continue;
             }
-            h.cats.get(label).map_or(true, |cat| cat.hit == "none") || h.settings().click_through
+            h.cats.get(label).map_or(true, |cat| cat.hit == "none")
+                || (h.settings().click_through && !h.alt_taken_over)
         };
         let _ = window.set_ignore_cursor_events(ignore);
     }
@@ -1078,10 +1163,13 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         separator(app)?,
         toggle(app, "隐私模式", "privacy", s.privacy)?,
         toggle(app, "鼠标穿透", "clickThrough", s.click_through)?,
-        action(app, "visibility", if visible { "隐藏" } else { "显示" })?,
-        action(app, "home", "回到右下角")?,
-        separator(app)?,
     ];
+    if s.click_through {
+        items.push(toggle(app, "Alt 临时接管", "altBypass", s.alt_bypass)?);
+    }
+    items.push(action(app, "visibility", if visible { "隐藏" } else { "显示" })?);
+    items.push(action(app, "home", "回到右下角")?);
+    items.push(separator(app)?);
     match update {
         UpdateState::Ready(version) => items.push(action(app, "update:install", &format!("重启并更新到 v{version}"))?),
         UpdateState::Downloading(version, percent) => items.push(note(app, &format!("正在下载 v{version}… {percent}%"))?),
@@ -1281,6 +1369,8 @@ fn settings_values(app: &AppHandle) -> Value {
         "fadeMs": s.fade_ms,
         "privacy": s.privacy,
         "clickThrough": s.click_through,
+        "altBypass": s.alt_bypass,
+        "altHoldMs": s.alt_hold_ms,
         "runAsAdmin": s.run_as_admin,
         "sleepAfter": s.sleep_after,
         "tune": s.tune,
@@ -1825,6 +1915,9 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         key_events: 0,
         held: HashMap::new(),
         last_held_check: Instant::now(),
+        alt_since: None,
+        alt_taken_over: false,
+        alt_combo: false,
         autostart: if DEV { Mode::Off } else { autostart::current() },
         update: if is_prerelease(&app.package_info().version.to_string()) {
             UpdateState::Manual

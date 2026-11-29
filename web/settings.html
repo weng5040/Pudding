@@ -468,6 +468,9 @@ function preview() {
   stateButton(row(c, '位置'), () => ['回到右下角'], () => send({ run: 'home' }));
   // Clicks then never reach the cat, so the hint says how to get back here on this app.
   const through = toggle(row(c, '鼠标穿透', { hint: '点击直接落到下层窗口。' }), ...flag('clickThrough'));
+  toggle(row(c, 'Alt 临时接管', { hint: '穿透时按住 Alt 几秒，暂时把点击和拖动收回来。', when: () => v().clickThrough }), ...flag('altBypass'));
+  slider(row(c, '按住多久', { hint: '要按住 Alt 多久才临时接管。', when: () => v().clickThrough && v().altBypass }), { min: 1, max: 10, step: 0.5, def: 3, reset: () => set('altHoldMs', 3000) },
+    () => Math.round((v().altHoldMs ?? 3000) / 100) / 10, x => `${x.toFixed(1)} 秒`, x => set('altHoldMs', x * 1000));
   updates.push(() => {
     const icon = h().platform === 'mac' ? '点菜单栏里的猫' : '点托盘图标';
     through.hint.textContent = `点击直接落到下层窗口，猫不再接住鼠标。要关掉它，${icon}打开菜单，或者再打开一次 Pudding 回到这个窗口。`;
