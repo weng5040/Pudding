@@ -33,6 +33,7 @@
     hoverFade: false,
     hoverOpacity: 0.55,
     fadeMs: 300,
+    altActive: false,
     festival: true,
     mouseMirror: false,
     persist: true,
@@ -2206,7 +2207,12 @@
       _0x5f2ea8(_0x27096b);
     },
     options(_0x3cc9fa) {
+      const _0x2f1d4a = !!_0x2a97ed.altActive;
       Object.assign(_0x2a97ed, _0x3cc9fa);
+      // PUDDING-FORK[F017] Alt 接管成功时复用现有手绘气泡提示，保持与猫的对话风格一致。
+      if (_0x2a97ed.altActive && !_0x2f1d4a) {
+        _0x415a02("Alt 接管中，可拖动", 3.2);
+      }
       if (_0x3cc9fa.tune) {
         for (const _0x453f18 of TUNING_SCHEMA) {
           for (const _0x278914 of _0x453f18.items) {

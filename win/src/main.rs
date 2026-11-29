@@ -306,7 +306,10 @@ fn custom_item(list: &[Value], value: &str) -> Option<Value> {
 }
 
 fn options(app: &AppHandle, _label: &str) -> Value {
-    let s = host(app).settings();
+    let (s, alt_active) = {
+        let h = host(app);
+        (h.settings(), h.alt_taken_over)
+    };
     let custom_cat = custom_item(&s.custom_cats, &s.coat);
     let custom_board = custom_item(&s.custom_boards, &s.keyboard_color);
     json!({
@@ -328,6 +331,8 @@ fn options(app: &AppHandle, _label: &str) -> Value {
         "hoverFade": s.hover_fade,
         "hoverOpacity": s.hover_opacity,
         "fadeMs": s.fade_ms,
+        // PUDDING-FORK[F017] Alt 接管状态随 options 下发，前端据此显示气泡并压制 hover fade。
+        "altActive": alt_active,
         "privacy": s.privacy,
         "sleepAfter": if s.sleep_after > 0.0 { s.sleep_after } else { 1e9 },
         "tune": s.tune,
@@ -695,6 +700,7 @@ fn on_input(app: &AppHandle, input: Input) {
             }
             if alt_released {
                 update_click_targets(app);
+                push_options(app);
             }
             if let Some(code) = code {
                 js(app, &format!("cat.key('{code}',{down})"));
@@ -733,6 +739,7 @@ fn update_alt_bypass(app: &AppHandle) {
     }
     if changed {
         update_click_targets(app);
+        push_options(app);
     }
 }
 
@@ -778,6 +785,7 @@ fn release_lost_keys(app: &AppHandle) {
     }
     if alt_released {
         update_click_targets(app);
+        push_options(app);
     }
 }
 
