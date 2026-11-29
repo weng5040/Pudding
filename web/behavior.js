@@ -30,6 +30,9 @@
     sound: false,
     keySound: "off",
     volume: 0.6,
+    hoverFade: false,
+    hoverOpacity: 0.55,
+    fadeMs: 300,
     festival: true,
     mouseMirror: false,
     persist: true,
@@ -2069,6 +2072,7 @@
     }
     _0x4bb087 = _0x1e44ca;
     _0x67fadd(_0x1e44ca, _0x14dae4);
+    _0x4bb248.setHover(!!_0x55cf5c.hit && _0x55cf5c.hit !== "none", _0x14dae4);
     _0x32256d.render(_0xb35ef1, _0xae7062);
     if (_0x55cf5c.rec) {
       _0x2b6818(_0x1e44ca);
@@ -2211,6 +2215,7 @@
         }
       }
       _0x4bb248.setLook(Object.fromEntries(Object.entries(_0x3cc9fa).filter(([_0x2119d8]) => _0x2119d8 in _0x4bb248.look)));
+      _0x4bb248.setHoverOptions(_0x3cc9fa);
       _0x2460b2.group.visible = _0x2a97ed.role !== "mouse";
       _0x150b3a.setVisible(_0x2a97ed.role !== "keys");
       _0x290165.setPersist(_0x2a97ed.persist);
