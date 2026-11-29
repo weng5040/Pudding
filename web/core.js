@@ -66,9 +66,13 @@ const K = {};
   const _0x345acc = new THREE.WebGLRenderer({
     antialias: true,
     alpha: true,
-    premultipliedAlpha: true
+    stencil: false,
+    premultipliedAlpha: true,
+    powerPreference: "low-power"
   });
-  _0x345acc.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  // PUDDING-FORK[F026] lighten the WebGL surface: no stencil buffer, a low-power GPU
+  // preference, and a lower pixel-ratio cap than the original 2.0.
+  _0x345acc.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
   _0x345acc.setClearColor(0, 0);
   document.body.appendChild(_0x345acc.domElement);
   if (_0x44b5c7.get("bg")) {

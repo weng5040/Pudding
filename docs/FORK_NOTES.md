@@ -61,6 +61,9 @@
 | F021 | 新增 | 手臂/爪子灰边独立于猫咪白边：`armOutline` 0–2，0 = 完全不绘制手臂与前爪灰色描边 | Pudding 本地需求 m08701 | `web/cat.js`、`web/settings.html`、`win/src/main.rs`、`win/src/store.rs`、`mac/App.swift`、`linux/src/main.js` | 生效中 | 猫咪白边仍控制身体/头部/耳朵/尾巴的白色描边；手臂与前爪的灰色 rim 单独受 `armOutline` 控制 |
 | F022 | 改造 | 猫咪固定在画布水平中轴，镜头以小猫身体中轴为基准，尾巴不参与居中计算 | Pudding 本地需求 m09013 | `web/cat.js`、`web/core.js`、`web/keyboard.js` | 生效中 | `K.cat.home.x = 0`；镜头目标 x = 0.18；键盘初始位置与 `setBoardShift` 的 fallback 同步为 0 |
 | F023 | 新增 | 鼠标固定活动区域：`mouseCat=true` 时鼠标在键盘左侧固定矩形内移动，鼠标区域与键盘之间保留间距；“鼠标区域 + 间距 + 键盘”整体中轴对齐猫咪 | Pudding 本地需求 m09013 | `web/keyboard.js`、`web/behavior.js`、`web/settings.html` | 生效中 | `mouseCat=false` 时只保留键盘并单独居中；鼠标区域宽度 0.56、间距 0.08，鼠标偏移在 bounds 内裁切 |
+| F024 | 改造 | WebView2 启动参数增加后台网络/同步/扩展/着色器缓存精简和 V8 堆上限 48 MB | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `BROWSER_ARGS` | 生效中 | 所有 WebView2 共用同一组参数，避免第二个窗口 `0x8007139F` |
+| F025 | 改造 | 创建 WebView2 后调用 `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)` | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `apply_low_memory` / 各窗口创建点、`win/Cargo.toml` | 生效中 | 旧 WebView2 运行时无 `ICoreWebView2_19` 时静默跳过 |
+| F026 | 改造 | WebGL 渲染器关闭 stencil、使用低功耗 GPU 偏好，像素比上限从 2.0 降到 1.5 | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `web/core.js` | 生效中 | 降低 GPU/渲染缓冲和 DPR 放大后的显存占用 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 
