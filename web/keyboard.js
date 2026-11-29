@@ -61,6 +61,8 @@
   _0x5e7f43.position.set(0.28, 0.02, 1);
   _0x5e7f43.rotation.x = 0.06;
   K.scene.add(_0x5e7f43);
+  const _0xkeyGroup = new THREE.Group();
+  _0x5e7f43.add(_0xkeyGroup);
   const _0x23dde4 = _0x29d823 * 15 + 0.16;
   const _0x1f6d1d = _0x29d823 * 5 + 0.16;
   const _0x3984ee = 0.12;
@@ -145,31 +147,56 @@
   };
   const _0x2be986 = new THREE.Color("#b9d84f");
   const _0x12f97c = new Map();
-  _0x56b7c8.forEach((_0x5d33c5, _0x545b56) => {
-    let _0x1177b6 = 0;
-    for (const [_0xb6c733, _0x39447b, _0x2e5449, _0x196e6c = "base"] of _0x5d33c5) {
-      const _0x3ceed0 = _0x1177b6 + _0x39447b / 2;
-      _0x1177b6 += _0x39447b;
-      const _0x259bb6 = (7.5 - _0x3ceed0) * _0x29d823;
-      const _0x5d4721 = (_0x545b56 - 2) * -_0x29d823;
+  // PUDDING-FORK[F018] 键盘布局切换：64 / 87 / 96 / 108，保持现有外壳与键帽外观，按布局自适应键距。
+  const _0x1a2b3c = _0x1d5f6e => {
+    const _0x25e9c2 = K.keyboardLayouts && (K.keyboardLayouts[_0x1d5f6e] || K.keyboardLayouts["64"]);
+    if (!_0x25e9c2) {
+      return false;
+    }
+    const _0x3a19f5 = Math.min(_0x29d823, (_0x23dde4 - 0.1) / _0x25e9c2.totalUnits, (_0x1f6d1d - 0.1) / _0x25e9c2.totalRows);
+    const _0x1f2a3b = _0x3a19f5 * 0.14;
+    const _0xdecor = [];
+    const _0x4d6c1e = _0x12f97c.get("Escape");
+    if (_0x4d6c1e) {
+      for (const _0x2b7e5f of [..._0x4d6c1e.holder.children]) {
+        if (!_0x2b7e5f.userData.__key) {
+          _0xdecor.push(_0x2b7e5f);
+        }
+      }
+    }
+    for (const _0x48c9d4 of [..._0xkeyGroup.children]) {
+      _0xkeyGroup.remove(_0x48c9d4);
+    }
+    _0x12f97c.clear();
+    const _0x4f4a6c = (_0x25e9c2.totalRows - 1) / 2;
+    for (const _0x4a6b4d of _0x25e9c2.keys) {
+      const _0x39447b = _0x4a6b4d.uWidth;
+      const _0x1e0d8e = _0x4a6b4d.rowSpan || 1;
+      const _0x2c7a1b = _0x39447b * _0x3a19f5 - _0x1f2a3b;
+      const _0x1b9d3a = _0x1e0d8e * _0x3a19f5 - _0x1f2a3b;
+      const _0x259bb6 = (_0x25e9c2.totalUnits / 2 - _0x4a6b4d.uStart - _0x39447b / 2) * _0x3a19f5;
+      const _0x5d4721 = (_0x4a6b4d.rowY - _0x4f4a6c) * -_0x3a19f5;
+      const _0x196e6c = _0x4a6b4d.accent || "base";
       const _0x28c94f = new THREE.MeshBasicMaterial({
-        color: _0x4f3a31[_0x196e6c].clone()
+        color: (_0x4f3a31[_0x196e6c] || _0x4f3a31.base).clone()
       });
       const _0x17baa4 = _0x196e6c === "mod" ? _0x444c06 : _0x196e6c === "orange" ? _0x4cf542 : _0x5ee6ce;
-      const _0x3bfd4e = new THREE.Mesh(_0x52e06d((_0x39447b * _0x29d823 - (_0x29d823 - _0x5eeb5c)) / _0x5eeb5c), [_0x17baa4, _0x28c94f, K.flat("#1f1f1d")]);
-      _0x3bfd4e.scale.set(_0x5eeb5c, _0x58cf74, _0x5eeb5c);
+      const _0x3bfd4e = new THREE.Mesh(_0x52e06d(_0x2c7a1b / _0x1b9d3a), [_0x17baa4, _0x28c94f, K.flat("#1f1f1d")]);
+      _0x3bfd4e.scale.set(_0x1b9d3a, _0x58cf74, _0x1b9d3a);
+      _0x3bfd4e.userData.__key = true;
       const _0x36deb5 = new THREE.Group();
       _0x36deb5.position.set(_0x259bb6, _0x3984ee + 0.01, _0x5d4721);
       const _0x51034b = new THREE.Mesh(_0x986232, _0x9249bb);
-      _0x51034b.position.set(0, _0x58cf74 + 0.001, -_0x5eeb5c * 0.36);
+      _0x51034b.position.set(0, _0x58cf74 + 0.001, -_0x1b9d3a * 0.36);
+      _0x51034b.userData.__key = true;
       _0x36deb5.add(_0x3bfd4e, _0x51034b);
-      _0x5e7f43.add(_0x36deb5);
-      _0x12f97c.set(_0xb6c733, {
-        code: _0xb6c733,
-        label: _0x2e5449,
+      _0xkeyGroup.add(_0x36deb5);
+      _0x12f97c.set(_0x4a6b4d.code, {
+        code: _0x4a6b4d.code,
+        label: _0x4a6b4d.label,
         holder: _0x36deb5,
         top: _0x28c94f,
-        base: _0x4f3a31[_0x196e6c],
+        base: _0x4f3a31[_0x196e6c] || _0x4f3a31.base,
         x: _0x259bb6,
         z: _0x5d4721,
         down: false,
@@ -179,7 +206,17 @@
         weight: 0
       });
     }
-  });
+    if (_0xdecor.length) {
+      const _0x3a2c1e = _0x12f97c.get("Escape");
+      if (_0x3a2c1e) {
+        for (const _0x27e8e0 of _0xdecor) {
+          _0x3a2c1e.holder.add(_0x27e8e0);
+        }
+      }
+    }
+    return true;
+  };
+  _0x1a2b3c("64");
   const _0x4f6331 = new THREE.Vector3();
   K.keyboard = {
     group: _0x5e7f43,
@@ -218,13 +255,28 @@
       return _0xa15354[Math.floor(Math.random() * _0xa15354.length)];
     },
     hitMeshes: [_0x5e6621, _0x59fdeb],
+    layout: "64",
+    layouts: K.keyboardLayouts ? Object.keys(K.keyboardLayouts) : ["64"],
+    setLayout(_0x58a8a1) {
+      if (_0x58a8a1 === this.layout) {
+        return true;
+      }
+      if (!_0x1a2b3c(_0x58a8a1)) {
+        return false;
+      }
+      this.layout = _0x58a8a1;
+      return true;
+    },
     size: {
       W: _0x23dde4,
       D: _0x1f6d1d,
       H: _0x3984ee,
       CAP_H: _0x58cf74
     },
-    capHolder: _0x2bdc18 => _0x12f97c.get(_0x2bdc18).holder,
+    capHolder: _0x2bdc18 => {
+      const _0x3d0bb1 = _0x12f97c.get(_0x2bdc18);
+      return _0x3d0bb1 ? _0x3d0bb1.holder : null;
+    },
     surfaceAt(_0x1bc171, _0x4cf034) {
       const _0x5beab9 = _0x1bc171 - _0x5e7f43.position.x;
       const _0x451f59 = _0x4cf034 - _0x5e7f43.position.z;
@@ -235,9 +287,17 @@
     resolve(_0x5ad08f) {
       return _0x12f97c.get(_0x5ad08f) || _0x12f97c.get(_0x2b0dae[_0x5ad08f]) || null;
     },
-    leftHand: _0x362078 => _0x3ec850.has(_0x2b0dae[_0x362078] || _0x362078),
+    leftHand(_0x362078) {
+      // PUDDING-FORK[F018] 左右手按标准指法用显式键表判断，不能依赖键位坐标或渲染位置。
+      if (typeof _0x362078 !== "string" || _0x362078.startsWith("Numpad")) {
+        return false;
+      }
+      const _0x3b27f1 = _0x2b0dae[_0x362078] || _0x362078;
+      return _0x3ec850.has(_0x3b27f1);
+    },
     label(_0x400385) {
-      return _0x5cce4a[_0x400385] || (/^F\d+$/.test(_0x400385) ? _0x400385 : this.resolve(_0x400385).label);
+      const _0x4b8f22 = this.resolve(_0x400385);
+      return _0x5cce4a[_0x400385] || (_0x4b8f22 ? _0x4b8f22.label : /^F\d+$/.test(_0x400385) ? _0x400385 : _0x400385);
     },
     keyTop(_0x1b3d54, _0x45f1e2 = _0x4f6331) {
       _0x5e7f43.updateMatrixWorld();

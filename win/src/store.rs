@@ -1,6 +1,6 @@
 //! A tiny JSON-backed settings store. Keys mirror the mac build's UserDefaults names so the two
 //! versions are easy to compare: catScale, style, coat, pattern.<coat>, eyeColor, eyeShine, blush,
-//! whiskers, collar, softPoints, gloves, mouseCable, keyboardColor, opacity, hoverFade, hoverOpacity,
+//! whiskers, collar, softPoints, gloves, mouseCable, keyboardColor, keyboardLayout, opacity, hoverFade, hoverOpacity,
 //! fadeMs, privacy, clickThrough, altBypass, altHoldMs, sleepAfter, tune, originX, originY, sound,
 //! festival, and memory (what the cat remembers, see web/life.js). runAsAdmin is Windows-only.
 use std::fs;
