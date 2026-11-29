@@ -96,7 +96,8 @@ const K = {};
     h: 368
   };
   const [_0x3d6154, _0x350498, _0x453e79] = (_0x44b5c7.get("cam") || "16,28,15.65").split(",").map(Number);
-  const _0x3dd00b = _0x5b1adc(0.28, 0.1, 1);
+  // PUDDING-FORK[F022] 镜头对准小猫身体中轴，尾巴不参与画面居中。
+  const _0x3dd00b = _0x5b1adc(0.18, 0.1, 1);
   const _0x32cfa3 = new THREE.Scene();
   const _0x34528d = new THREE.PerspectiveCamera(_0x3d6154, _0x36af31.w / _0x36af31.h, 0.1, 100);
   const _0x4b4f8c = _0x350498 * Math.PI / 180;
