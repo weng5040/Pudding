@@ -71,6 +71,8 @@ jobs:
             'docs/RELEASE_CHECKLIST.md',
             'docs/FORK_NOTES.md',
             'docs/UPSTREAM_SYNC.md',
+            'docs/LOGGING_DESIGN.md',
+            'win/src/logging.rs',
             'docs/release-notes/TEMPLATE.md',
             '.github/workflows/build.yml',
             '.github/workflows/main-pr-guard.yml',

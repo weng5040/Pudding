@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 本地诊断日志 M1（logging-core）：可选 `off` / `standard` / `diagnostic` 三档；按会话写入 `%APPDATA%\com.weng5040.pudding\logs\session-*\`，包含 `manifest.json` 和分类 JSONL；后台有界队列批量落盘，单文件 4 MB 轮换；默认关闭，旧 `log.txt` 继续保留。
+
 ### Changed
 
 - 轻量化：精简 WebView2 后台参数并限制 V8 堆为 48 MB；WebView2 启用官方低内存目标级别；WebGL 关闭 stencil、使用低功耗 GPU 偏好并把像素比上限降到 1.5。
