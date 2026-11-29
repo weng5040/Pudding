@@ -34,6 +34,9 @@
     hoverOpacity: 0.55,
     fadeMs: 300,
     altActive: false,
+    // PUDDING-FORK[F019] 关掉后猫不再抓鼠标，键盘可用 boardShift 居中到两只前脚之间。
+    mouseCat: true,
+    boardShift: "auto",
     festival: true,
     mouseMirror: false,
     persist: true,
@@ -423,7 +426,7 @@
     }
   }
   function _0x4b58f1(_0x9659be) {
-    return _0x2a97ed.role !== "keys" && (_0x55cf5c.mouseDown || _0x9659be - _0x55cf5c.lastMouse < 1.4);
+    return _0x2a97ed.role !== "keys" && _0x2a97ed.mouseCat !== false && (_0x55cf5c.mouseDown || _0x9659be - _0x55cf5c.lastMouse < 1.4);
   }
   function _0x497cdb() {
     return !!_0x55cf5c.nag;
@@ -2130,6 +2133,9 @@
       _0x26b67c(_0x39e20e, _0xd0fdca);
     },
     mouseMove(_0x86d0ac, _0x5bae40) {
+      if (_0x2a97ed.mouseCat === false) {
+        return;
+      }
       const _0x1be60e = _0x3f0a78();
       if (Math.abs(_0x86d0ac) + Math.abs(_0x5bae40) < 0.5) {
         return;
@@ -2143,6 +2149,9 @@
       _0x5f2ea8(_0x1be60e);
     },
     mouseButton(_0x304ff9, _0xcb2af0 = "left") {
+      if (_0x2a97ed.mouseCat === false) {
+        return;
+      }
       const _0x1714aa = _0x3f0a78();
       if (!(_0xcb2af0 in _0x55cf5c.buttons)) {
         _0xcb2af0 = "other";
@@ -2159,6 +2168,9 @@
       _0x5f2ea8(_0x1714aa);
     },
     mouseWheel(_0x8262c1) {
+      if (_0x2a97ed.mouseCat === false) {
+        return;
+      }
       const _0x547058 = _0x3f0a78();
       if (!Number.isFinite(_0x8262c1) || !_0x8262c1) {
         return;
@@ -2217,6 +2229,17 @@
       if (_0x3cc9fa.keyboardLayout && _0x2460b2.setLayout) {
         _0x2460b2.setLayout(String(_0x3cc9fa.keyboardLayout));
       }
+      // PUDDING-FORK[F019] 键盘跟随两脚中点；关掉猫抓鼠标时清空鼠标交互状态。
+      if (_0x2460b2.setBoardShift) {
+        _0x2460b2.setBoardShift(_0x2a97ed.boardShift);
+      }
+      if (_0x2a97ed.mouseCat === false) {
+        _0x55cf5c.mouseDown = false;
+        _0x55cf5c.buttons.left = false;
+        _0x55cf5c.buttons.right = false;
+        _0x55cf5c.buttons.other = false;
+        _0x150b3a.kick.set(0, 0, 0);
+      }
       if (_0x3cc9fa.tune) {
         for (const _0x453f18 of TUNING_SCHEMA) {
           for (const _0x278914 of _0x453f18.items) {
@@ -2227,7 +2250,7 @@
       _0x4bb248.setLook(Object.fromEntries(Object.entries(_0x3cc9fa).filter(([_0x2119d8]) => _0x2119d8 in _0x4bb248.look)));
       _0x4bb248.setHoverOptions(_0x3cc9fa);
       _0x2460b2.group.visible = _0x2a97ed.role !== "mouse";
-      _0x150b3a.setVisible(_0x2a97ed.role !== "keys");
+      _0x150b3a.setVisible(_0x2a97ed.role !== "keys" && _0x2a97ed.mouseCat !== false);
       _0x290165.setPersist(_0x2a97ed.persist);
       _0x45bf4e();
       _0x55cf5c.busyUntil = _0x3f0a78() + 1;

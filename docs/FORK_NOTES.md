@@ -56,6 +56,7 @@
 | F016 | 新增 | 鼠标穿透下按住 Alt 达到设定时长后临时接管点击，松开立即恢复；拖动中松开不打断本次拖拽 | Pudding 本地需求 issue #18 | `win/src/main.rs` 的 `Settings` / `Host` / `on_input` / `update_alt_bypass` / `update_click_targets` / `build_menu`、`web/settings.html` | 生效中 | 设置键 `altBypass`（默认关闭）、`altHoldMs`（默认 3000ms）；Alt+F4 / Alt+Tab 等组合键不触发，丢失 key-up 时 500ms 兜底恢复 |
 | F017 | 改造 | Alt 接管成功时用现有手绘对话气泡提示；接管期间强制显示基础不透明度，避免与悬停淡出叠加变淡 | Pudding 本地需求 m07310；交互参考 qianyiai/KuroCat 的 Alt 临时接管 | `win/src/main.rs` 的 `options` / `update_alt_bypass` / `on_input` / `release_lost_keys`、`web/cat.js` 的 `_0x3c7e21` / `_0x2e5b83`、`web/behavior.js` 的 `options` | 生效中 | `altActive` 由宿主随 `cat.options` 下发；`Alt 接管中，可拖动` 气泡复用 `K.bubbleTexture`；松开 Alt 后若鼠标仍在猫身上，按原 `hoverFade` 逻辑恢复 |
 | F018 | 新增 | 键盘布局切换：内置 64 / 87 / 96 / 108 四种配列，外壳、键帽造型和配色保持现有 Pudding 外观，键距按布局自适应 | Pudding 本地需求（参考 qianyiai/KuroCat 的键盘类型切换） | `web/keyboardLayouts.js`、`web/keyboard.js`、`web/behavior.js`、`web/settings.html`、`win/src/main.rs`、`mac/App.swift`、`mac/AppMenu.swift`、`linux/src/main.js` | 生效中 | 设置键 `keyboardLayout`，默认 `64`；固定 2.41×0.91×0.12 外壳，按 `unit` 自动缩放键距；三端菜单与设置页同名 |
+| F019 | 新增 | `mouseCat` 开关关闭后猫不再抓鼠标、鼠标道具收起、外壳停止投递鼠标移动；键盘可用 `boardShift` 居中到两只前脚之间 | Pudding 本地需求 issue #19 | `win/src/main.rs` 的 `Settings` / `options` / `pump` / `on_button` / `build_menu`、`web/keyboard.js`、`web/behavior.js`、`web/settings.html`、`mac/App.swift`、`mac/AppMenu.swift`、`linux/src/main.js` | 生效中 | `mouseCat` 默认 true；`boardShift` 默认 `"auto"`，数字为相对两脚中点的世界单位偏移；键盘整体平移后键帽、`surfaceAt`、`keyTop` 沿用 group 坐标 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 
