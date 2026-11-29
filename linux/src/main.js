@@ -93,6 +93,7 @@ function settings() {
     softPoints: notOff('softPoints'),
     mouseCable: notOff('mouseCable'),
     keyboardColor: text('keyboardColor', 'cream'),
+    keyboardLayout: ['87', '96', '108'].includes(text('keyboardLayout', '64')) ? text('keyboardLayout', '64') : '64',
     opacity: opacity >= 0.3 && opacity <= 1 ? opacity : 1,
     privacy: on('privacy'),
     clickThrough: on('clickThrough'),
@@ -168,6 +169,7 @@ function options(id) {
     gloves: s.gloves,
     cable: s.mouseCable,
     board: s.keyboardColor,
+    keyboardLayout: s.keyboardLayout,
     opacity: s.opacity,
     privacy: s.privacy,
     sleepAfter: s.sleepAfter > 0 ? s.sleepAfter : 1e9,
@@ -680,6 +682,7 @@ function buildMenu() {
   items.push(submenu('外观', look));
   items.push(submenu('桌面', [
     submenu('键盘颜色', choice('keyboardColor', s.keyboardColor, [['奶白', 'cream'], ['黑灰', 'dark'], ['樱粉', 'pink'], ['薄荷', 'mint']])),
+    submenu('键盘布局', choice('keyboardLayout', s.keyboardLayout, [['64 键', '64'], ['87 键', '87'], ['96 键', '96'], ['108 键', '108']])),
     toggle('鼠标线', 'mouseCable', s.mouseCable),
     toggle('桌上的杯子（它会推下去）', 'cup', s.cup),
     submenu('透明度', choice('opacity', s.opacity, [['不透明', 1], ['85%', 0.85], ['70%', 0.7], ['55%', 0.55]])),

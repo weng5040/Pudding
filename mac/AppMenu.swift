@@ -67,6 +67,8 @@ extension AppDelegate {
         menu.addItem(group("桌面", [
             submenu("键盘颜色", [("奶白", "cream"), ("黑灰", "dark"), ("樱粉", "pink"), ("薄荷", "mint")],
                     selected: keyboardColor) { $0.keyboardColor = $1 },
+            submenu("键盘布局", [("64 键", "64"), ("87 键", "87"), ("96 键", "96"), ("108 键", "108")],
+                    selected: keyboardLayout) { $0.keyboardLayout = $1 },
             toggle("鼠标线", mouseCable) { $0.mouseCable.toggle() },
             toggle("桌上的杯子（它会推下去）", cup) { $0.cup.toggle() },
             submenu("透明度", [("不透明", 1.0), ("85%", 0.85), ("70%", 0.7), ("55%", 0.55)] as [(String, Double)],

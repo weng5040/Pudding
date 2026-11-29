@@ -2213,6 +2213,10 @@
       if (_0x2a97ed.altActive && !_0x2f1d4a) {
         _0x415a02("Alt 接管中，可拖动", 3.2);
       }
+      // PUDDING-FORK[F018] 切换键盘配列后重建键帽。
+      if (_0x3cc9fa.keyboardLayout && _0x2460b2.setLayout) {
+        _0x2460b2.setLayout(String(_0x3cc9fa.keyboardLayout));
+      }
       if (_0x3cc9fa.tune) {
         for (const _0x453f18 of TUNING_SCHEMA) {
           for (const _0x278914 of _0x453f18.items) {
