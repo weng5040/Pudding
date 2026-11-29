@@ -79,6 +79,8 @@ function settings() {
   const coat = text('coat', 'black');
   const scale = number('catScale');
   const opacity = number('opacity');
+  const outline = number('outline');
+  const boardOutline = number('boardOutline');
   const tune = store.get('tune');
   return {
     style: text('style', '2d'),
@@ -96,6 +98,8 @@ function settings() {
     boardShift: (typeof store.get('boardShift') === 'number' || store.get('boardShift') === 'auto') ? store.get('boardShift') : 'auto',
     keyboardColor: text('keyboardColor', 'cream'),
     keyboardLayout: ['87', '96', '108'].includes(text('keyboardLayout', '64')) ? text('keyboardLayout', '64') : '64',
+    outline: outline >= 0 && outline <= 2 ? outline : 1,
+    boardOutline: boardOutline >= 0 && boardOutline <= 3 ? boardOutline : 1,
     opacity: opacity >= 0.3 && opacity <= 1 ? opacity : 1,
     privacy: on('privacy'),
     clickThrough: on('clickThrough'),
@@ -174,6 +178,8 @@ function options(id) {
     keyboardLayout: s.keyboardLayout,
     mouseCat: s.mouseCat,
     boardShift: s.boardShift,
+    outline: s.outline,
+    boardOutline: s.boardOutline,
     opacity: s.opacity,
     privacy: s.privacy,
     sleepAfter: s.sleepAfter > 0 ? s.sleepAfter : 1e9,

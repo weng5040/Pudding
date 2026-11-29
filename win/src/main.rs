@@ -147,6 +147,10 @@ struct Settings {
     mouse_cat: bool,
     /// Keyboard offset from the centre of the front paws: "auto" or a number in world units.
     board_shift: Value,
+    /// White outline width of the cat, 0 = off, 1 = original, 2 = 200%.
+    outline: f64,
+    /// White outline width of the keyboard, 0 = off, 1 = original, 3 = 300%.
+    board_outline: f64,
     /// How see-through the whole picture is, 1 solid.
     opacity: f64,
     /// Fade the whole picture to `hover_opacity` while the pointer is over the cat.
@@ -217,6 +221,8 @@ impl Host {
                 .filter(|v| v.is_number() || v.as_str() == Some("auto"))
                 .cloned()
                 .unwrap_or_else(|| json!("auto")),
+            outline: number("outline").filter(|v| (0.0..=2.0).contains(v)).unwrap_or(1.0),
+            board_outline: number("boardOutline").filter(|v| (0.0..=3.0).contains(v)).unwrap_or(1.0),
             opacity: number("opacity").filter(|v| (0.3..=1.0).contains(v)).unwrap_or(1.0),
             hover_fade: self.store.get("hoverFade") == Some(&Value::Bool(true)),
             hover_opacity: number("hoverOpacity").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.55),
@@ -351,6 +357,9 @@ fn options(app: &AppHandle, _label: &str) -> Value {
         // PUDDING-FORK[F019] 猫抓鼠标开关与键盘相对两脚中点的偏移。
         "mouseCat": s.mouse_cat,
         "boardShift": s.board_shift,
+        // PUDDING-FORK[F020] 猫与键盘的白边宽度，0 为完全关闭。
+        "outline": s.outline,
+        "boardOutline": s.board_outline,
         "opacity": s.opacity,
         "hoverFade": s.hover_fade,
         "hoverOpacity": s.hover_opacity,
@@ -1402,6 +1411,9 @@ fn settings_values(app: &AppHandle) -> Value {
         "keyboardLayout": s.keyboard_layout,
         "mouseCat": s.mouse_cat,
         "boardShift": s.board_shift,
+        // PUDDING-FORK[F020] 猫与键盘的白边宽度，0 为完全关闭。
+        "outline": s.outline,
+        "boardOutline": s.board_outline,
         "opacity": s.opacity,
         "hoverFade": s.hover_fade,
         "hoverOpacity": s.hover_opacity,

@@ -116,6 +116,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         get { defaults.object(forKey: "opacity") as? Double ?? 1 }
         set { defaults.set(newValue, forKey: "opacity") }
     }
+    /// White outline width of the cat, 0 = off, 1 = original, 2 = 200%.
+    var outline: Double {
+        get { defaults.object(forKey: "outline") as? Double ?? 1 }
+        set { defaults.set(newValue, forKey: "outline") }
+    }
+    /// White outline width of the keyboard, 0 = off, 1 = original, 3 = 300%.
+    var boardOutline: Double {
+        get { defaults.object(forKey: "boardOutline") as? Double ?? 1 }
+        set { defaults.set(newValue, forKey: "boardOutline") }
+    }
     /// Behaviour settings from the 调节 window, only those changed from the defaults in web/tuning.js.
     var tune: [String: Any] {
         get { defaults.dictionary(forKey: "tune") ?? [:] }
@@ -258,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return ["style": style, "coat": cat.isMain ? coat : coat2, "pattern": cat.isMain ? pattern : "auto",
                 "eye": eyeColor, "shine": eyeShine, "blush": blush, "whiskers": whiskers, "collar": collar,
                 "softPoints": softPoints, "gloves": gloves, "cable": mouseCable, "board": keyboardColor, "keyboardLayout": keyboardLayout,
-                "mouseCat": mouseCat, "boardShift": boardShift, "opacity": opacity,
+                "mouseCat": mouseCat, "boardShift": boardShift, "outline": outline, "boardOutline": boardOutline, "opacity": opacity,
                 "privacy": privacy, "sleepAfter": sleepAfter > 0 ? sleepAfter : 1e9, "tune": tune,
                 "sound": sound, "festival": festival, "cup": cup, "pomodoro": cat.isMain && pomodoro,
                 "role": role, "persist": cat.isMain]

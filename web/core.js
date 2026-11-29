@@ -240,7 +240,7 @@ vec4 mvPosition = mv;`);
     const _0x512d53 = [];
     const _0x1eb6d6 = [[_0x1d9d0b, order, () => 0], [_0x258963, order - 1, _0x5660f9]];
     if (halo) {
-      _0x1eb6d6.push([halo.material, halo.order, () => halo.edge]);
+      _0x1eb6d6.push([halo.material, halo.order, typeof halo.edge === "function" ? halo.edge : () => halo.edge]);
     }
     for (const [_0x3bce92, _0x377cda, _0x420c0d] of _0x1eb6d6) {
       const _0x3d717c = new THREE.Mesh(_0xe1e2ae, _0x3bce92);
