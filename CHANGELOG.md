@@ -9,6 +9,7 @@
 ### Added
 
 - 本地诊断日志 M1（logging-core）：可选 `off` / `standard` / `diagnostic` 三档；按会话写入 `%APPDATA%\com.weng5040.pudding\logs\session-*\`，包含 `manifest.json` 和分类 JSONL；后台有界队列批量落盘，单文件 4 MB 轮换；默认关闭，旧 `log.txt` 继续保留。
+- 本地诊断日志 M2（logging-perf）：按 Job Object 枚举全部 WebView2 子进程，标准模式每 30 秒、诊断模式每 5 秒采样 PID、角色、Working Set、Private Bytes、单核 CPU 百分比和句柄数写入 `perf.jsonl`；同时记录 `trim_idle_memory` 实际回收的进程数。
 
 ### Changed
 

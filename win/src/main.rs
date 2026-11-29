@@ -11,6 +11,7 @@ mod hook;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod keymap;
 mod logging;
+mod perf;
 mod store;
 
 use std::collections::HashMap;
@@ -84,6 +85,49 @@ static WINDOWS_JOB_HANDLE: std::sync::atomic::AtomicUsize = std::sync::atomic::A
 #[cfg(not(windows))]
 fn setup_job_object() {}
 
+/// PUDDING-FORK[F029] Shared by the trim path and perf sampler: the Job Object is the only
+/// reliable way to see every WebView2 helper, including ones Argus' 20-process cap misses.
+#[cfg(windows)]
+pub(crate) fn job_process_ids() -> Vec<u32> {
+    use windows_sys::Win32::System::JobObjects::{
+        JobObjectBasicProcessIdList, QueryInformationJobObject, JOBOBJECT_BASIC_PROCESS_ID_LIST,
+    };
+
+    unsafe {
+        let raw_job = WINDOWS_JOB_HANDLE.load(Ordering::Relaxed);
+        if raw_job == 0 {
+            return Vec::new();
+        }
+        let job = raw_job as windows_sys::Win32::Foundation::HANDLE;
+        const MAX_PIDS: usize = 64;
+        let header_size = std::mem::size_of::<JOBOBJECT_BASIC_PROCESS_ID_LIST>();
+        let buf_len = header_size + MAX_PIDS * std::mem::size_of::<usize>();
+        let mut buf = vec![0u8; buf_len];
+        let mut returned = 0u32;
+        let ok = QueryInformationJobObject(
+            job,
+            JobObjectBasicProcessIdList,
+            buf.as_mut_ptr() as *mut std::ffi::c_void,
+            buf_len as u32,
+            &mut returned,
+        );
+        if ok == 0 {
+            return Vec::new();
+        }
+        let list = &*(buf.as_ptr() as *const JOBOBJECT_BASIC_PROCESS_ID_LIST);
+        let count = (list.NumberOfProcessIdsInList as usize).min(MAX_PIDS);
+        let pids_ptr = std::ptr::addr_of!(list.ProcessIdList) as *const usize;
+        let mut pids = Vec::with_capacity(count);
+        for i in 0..count {
+            let pid = *pids_ptr.add(i) as u32;
+            if pid != 0 {
+                pids.push(pid);
+            }
+        }
+        pids
+    }
+}
+
 #[cfg(windows)]
 fn setup_job_object() {
     use windows_sys::Win32::Foundation::CloseHandle;
@@ -120,12 +164,9 @@ fn setup_job_object() {
 /// working-set trim KuroCat performs when its cat enters deep sleep; the 30 s throttle keeps it
 /// from fighting the renderer while the cat is still waking up.
 #[cfg(windows)]
-fn trim_process_tree_working_set(force: bool) {
+fn trim_process_tree_working_set(force: bool) -> usize {
     use std::sync::atomic::AtomicU64;
     use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::JobObjects::{
-        JobObjectBasicProcessIdList, QueryInformationJobObject, JOBOBJECT_BASIC_PROCESS_ID_LIST,
-    };
     use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SET_QUOTA};
 
     static LAST_TRIM_MS: AtomicU64 = AtomicU64::new(0);
@@ -135,7 +176,7 @@ fn trim_process_tree_working_set(force: bool) {
         .unwrap_or(0);
     let prev = LAST_TRIM_MS.load(Ordering::Relaxed);
     if !force && now_ms.saturating_sub(prev) < 30_000 {
-        return;
+        return 0;
     }
     LAST_TRIM_MS.store(now_ms, Ordering::Relaxed);
 
@@ -148,53 +189,44 @@ fn trim_process_tree_working_set(force: bool) {
         ) -> i32;
     }
 
+    let mut trimmed = 0usize;
     unsafe {
-        let raw_job = WINDOWS_JOB_HANDLE.load(Ordering::Relaxed);
-        if raw_job == 0 {
-            return;
-        }
-        let job = raw_job as windows_sys::Win32::Foundation::HANDLE;
-        const MAX_PIDS: usize = 64;
-        let header_size = std::mem::size_of::<JOBOBJECT_BASIC_PROCESS_ID_LIST>();
-        let buf_len = header_size + MAX_PIDS * std::mem::size_of::<usize>();
-        let mut buf = vec![0u8; buf_len];
-        let mut returned = 0u32;
-        let ok = QueryInformationJobObject(
-            job,
-            JobObjectBasicProcessIdList,
-            buf.as_mut_ptr() as *mut std::ffi::c_void,
-            buf_len as u32,
-            &mut returned,
-        );
-        if ok == 0 {
-            return;
-        }
-        let list = &*(buf.as_ptr() as *const JOBOBJECT_BASIC_PROCESS_ID_LIST);
-        let count = (list.NumberOfProcessIdsInList as usize).min(MAX_PIDS);
-        let pids_ptr = std::ptr::addr_of!(list.ProcessIdList) as *const usize;
         let self_pid = std::process::id();
-        for i in 0..count {
-            let pid = *pids_ptr.add(i) as u32;
-            if pid == 0 || pid == self_pid {
+        for pid in job_process_ids() {
+            if pid == self_pid {
                 continue;
             }
             let h = OpenProcess(PROCESS_SET_QUOTA, 0, pid);
             if !h.is_null() {
-                let _ = SetProcessWorkingSetSize(h as isize, usize::MAX, usize::MAX);
+                if SetProcessWorkingSetSize(h as isize, usize::MAX, usize::MAX) != 0 {
+                    trimmed += 1;
+                }
                 let _ = CloseHandle(h);
             }
         }
     }
+    trimmed
 }
 
 #[cfg(not(windows))]
-fn trim_process_tree_working_set(_force: bool) {}
+fn trim_process_tree_working_set(_force: bool) -> usize {
+    0
+}
 
 #[tauri::command]
 async fn trim_idle_memory() {
     #[cfg(windows)]
     {
-        let _ = tauri::async_runtime::spawn_blocking(|| trim_process_tree_working_set(false)).await;
+        let trimmed =
+            tauri::async_runtime::spawn_blocking(|| trim_process_tree_working_set(false))
+                .await
+                .unwrap_or(0);
+        logging::log_event(
+            LogLevel::Info,
+            LogCategory::Perf,
+            "trim_idle_memory",
+            json!({ "trimmed": trimmed }),
+        );
     }
 }
 
@@ -2165,6 +2197,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
             "loggingReady": logging_ready
         }),
     );
+    perf::start(app.clone());
     app.manage(Mutex::new(Host {
         store: Store::open(dir.join("settings.json")),
         hook_ready: false,
