@@ -73,6 +73,7 @@ jobs:
             'docs/UPSTREAM_SYNC.md',
             'docs/LOGGING_DESIGN.md',
             'win/src/logging.rs',
+            'win/src/perf.rs',
             'docs/release-notes/TEMPLATE.md',
             '.github/workflows/build.yml',
             '.github/workflows/main-pr-guard.yml',
