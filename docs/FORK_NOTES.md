@@ -64,6 +64,7 @@
 | F024 | 改造 | WebView2 启动参数增加后台网络/同步/扩展/着色器缓存精简和 V8 堆上限 48 MB | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `BROWSER_ARGS` | 生效中 | 所有 WebView2 共用同一组参数，避免第二个窗口 `0x8007139F` |
 | F025 | 改造 | 创建 WebView2 后调用 `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)` | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `apply_low_memory` / 各窗口创建点、`win/Cargo.toml` | 生效中 | 旧 WebView2 运行时无 `ICoreWebView2_19` 时静默跳过 |
 | F026 | 改造 | WebGL 渲染器关闭 stencil、使用低功耗 GPU 偏好，像素比上限从 2.0 降到 1.5 | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `web/core.js` | 生效中 | 降低 GPU/渲染缓冲和 DPR 放大后的显存占用 |
+| F027 | 改造 | 深度睡眠时把渲染循环从 rAF 切换为 55/85 ms 定时器，并调用 `trim_idle_memory` 回收 WebView2 子进程工作集 | Pudding 本地低功耗需求 m09621；参考 qianyiai/KuroCat 的 `win_trim_process_tree_working_set` / `onDeepSleep` | `web/behavior.js`、`win/src/main.rs`、`win/Cargo.toml` | 生效中 | 空闲/深睡不再 60 Hz 唤醒；trim 每 30 秒最多一次，避免和渲染抢占 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 

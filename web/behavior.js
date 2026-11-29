@@ -97,6 +97,7 @@
     nightSaidAt: 0,
     lieAt: "board",
     sleepPose: "loaf",
+    trimAt: -100,
     purr: 0,
     breath: 0,
     nextHeart: 0,
@@ -2066,19 +2067,29 @@
     }
   }
   let _0x4bb087 = _0x3f0a78();
-  let _0x1fc141 = 0;
   function _0x2288ec() {
-    requestAnimationFrame(_0x2288ec);
     _0x55cf5c.ticks = (_0x55cf5c.ticks || 0) + 1;
     if (_0x449479 !== null) {
+      requestAnimationFrame(_0x2288ec);
       return;
     }
     const _0x1e44ca = _0x3f0a78();
-    const _0x14dae4 = Math.min(0.1, _0x1e44ca - _0x4bb087);
     const _0x35e425 = _0x1e44ca < _0x55cf5c.busyUntil || _0x55cf5c.rec;
-    if (!_0x35e425 && ++_0x1fc141 % 3 !== 0) {
-      return;
+    // PUDDING-FORK[F027] KuroCat-style idle pacing: rAF only while busy; awake idle 55 ms,
+    // deep sleep 85 ms. Deep sleep also asks the host to trim WebView2's working set.
+    if (_0x35e425) {
+      requestAnimationFrame(_0x2288ec);
+    } else {
+      const _0x2c3a7b = _0x55cf5c.asleep && _0x55cf5c.sleep > 0.96;
+      if (_0x2c3a7b && _0x1e44ca - _0x55cf5c.trimAt > 30) {
+        _0x55cf5c.trimAt = _0x1e44ca;
+        try {
+          window.__TAURI_INTERNALS__?.invoke("trim_idle_memory").catch(() => {});
+        } catch (_) {}
+      }
+      setTimeout(_0x2288ec, _0x2c3a7b ? 85 : 55);
     }
+    const _0x14dae4 = Math.min(0.1, _0x1e44ca - _0x4bb087);
     _0x4bb087 = _0x1e44ca;
     _0x67fadd(_0x1e44ca, _0x14dae4);
     _0x4bb248.setHover(!!_0x55cf5c.hit && _0x55cf5c.hit !== "none", _0x14dae4);
