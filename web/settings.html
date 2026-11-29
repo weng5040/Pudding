@@ -451,7 +451,13 @@ function preview() {
 
   c = card(p, '桌上');
   toggle(row(c, '鼠标线'), ...flag('mouseCable'));
+  toggle(row(c, '猫抓鼠标', { hint: '关掉后猫不再伸手抓鼠标，鼠标道具也收起。' }), ...flag('mouseCat'));
   toggle(row(c, '鼠标按猫的视角移动', { hint: '桌上的鼠标左右、前后都反过来动，和猫看到的一样。' }), ...flag('mouseMirror'));
+  slider(row(c, '键盘位置', { hint: '关掉猫抓鼠标后，键盘自动居中到两只前脚之间，可在这里左右微调。', when: () => v().mouseCat === false }),
+    { min: -30, max: 30, step: 5, def: 0, reset: () => set('boardShift', 'auto') },
+    () => { const x = v().boardShift; return x === 'auto' || typeof x !== 'number' ? 0 : Math.round(x * 100); },
+    x => x === 0 ? '自动' : `${x > 0 ? '+' : ''}${x}%`,
+    x => set('boardShift', x / 100));
 
   c = card(p, '窗口');
   const scale = x => {

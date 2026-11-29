@@ -92,6 +92,8 @@ function settings() {
     whiskers: notOff('whiskers'),
     softPoints: notOff('softPoints'),
     mouseCable: notOff('mouseCable'),
+    mouseCat: notOff('mouseCat'),
+    boardShift: (typeof store.get('boardShift') === 'number' || store.get('boardShift') === 'auto') ? store.get('boardShift') : 'auto',
     keyboardColor: text('keyboardColor', 'cream'),
     keyboardLayout: ['87', '96', '108'].includes(text('keyboardLayout', '64')) ? text('keyboardLayout', '64') : '64',
     opacity: opacity >= 0.3 && opacity <= 1 ? opacity : 1,
@@ -170,6 +172,8 @@ function options(id) {
     cable: s.mouseCable,
     board: s.keyboardColor,
     keyboardLayout: s.keyboardLayout,
+    mouseCat: s.mouseCat,
+    boardShift: s.boardShift,
     opacity: s.opacity,
     privacy: s.privacy,
     sleepAfter: s.sleepAfter > 0 ? s.sleepAfter : 1e9,
@@ -362,6 +366,7 @@ function tick() {
   host.lastPointer = pointer;
   const delta = host.pendingDelta;
   host.pendingDelta = { x: 0, y: 0 };
+  const mouseCat = settings().mouseCat;
   const size = windowSize(settings().scale);
   frames.forEach((frame, i) => {
     const { cat } = frame;
@@ -381,7 +386,7 @@ function tick() {
         calls.push(`cat.friend(${at.x},${at.y})`);
       }
     }
-    if (delta.x || delta.y) calls.push(`cat.mouseMove(${delta.x.toFixed(1)},${delta.y.toFixed(1)})`);
+    if (mouseCat && (delta.x || delta.y)) calls.push(`cat.mouseMove(${delta.x.toFixed(1)},${delta.y.toFixed(1)})`);
     if (calls.length) jsTo(cat.id, calls.join(';'));
   });
 }
@@ -473,7 +478,7 @@ function onButton(button, down) {
     stopPet();
     stopDrag();
   }
-  js(`cat.mouseButton(${down})`);
+  if (settings().mouseCat) js(`cat.mouseButton(${down})`);
 }
 
 function startPet(cat, pointer) {
@@ -684,6 +689,7 @@ function buildMenu() {
     submenu('键盘颜色', choice('keyboardColor', s.keyboardColor, [['奶白', 'cream'], ['黑灰', 'dark'], ['樱粉', 'pink'], ['薄荷', 'mint']])),
     submenu('键盘布局', choice('keyboardLayout', s.keyboardLayout, [['64 键', '64'], ['87 键', '87'], ['96 键', '96'], ['108 键', '108']])),
     toggle('鼠标线', 'mouseCable', s.mouseCable),
+    toggle('猫抓鼠标', 'mouseCat', s.mouseCat),
     toggle('桌上的杯子（它会推下去）', 'cup', s.cup),
     submenu('透明度', choice('opacity', s.opacity, [['不透明', 1], ['85%', 0.85], ['70%', 0.7], ['55%', 0.55]])),
   ]));

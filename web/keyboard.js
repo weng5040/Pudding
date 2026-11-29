@@ -267,6 +267,16 @@
       this.layout = _0x58a8a1;
       return true;
     },
+    setBoardShift(_0x3f7c2a) {
+      // PUDDING-FORK[F019] "auto" 把键盘居中到两只前脚中点；数字表示相对这个中点的偏移。
+      let _0x2c4d19 = K.cat && K.cat.home ? K.cat.home.x : 0.02;
+      if (typeof _0x3f7c2a === "number" && Number.isFinite(_0x3f7c2a)) {
+        _0x2c4d19 += _0x3f7c2a;
+      }
+      _0x5e7f43.position.x = _0x2c4d19;
+      _0x5d9fd7.x = -1.2 + (_0x5e7f43.position.x - 0.28);
+      _0x1f0b50.x = _0x5e7f43.position.x - _0x23dde4 / 2 + 0.1;
+    },
     size: {
       W: _0x23dde4,
       D: _0x1f6d1d,
@@ -316,7 +326,7 @@
   const _0x100dc0 = new THREE.Group();
   const _0x5d9fd7 = _0x546437(-1.2, 0.02, 0.96);
   _0x100dc0.position.copy(_0x5d9fd7);
-  const _0x1102ba = _0x5e7f43.position.x - (_0x23dde4 + 0.05) / 2 - 0.19 - _0x5d9fd7.x;
+  const _0x1102ba = () => Math.max(0.02, _0x5e7f43.position.x - (_0x23dde4 + 0.05) / 2 - 0.19 - _0x5d9fd7.x);
   const _0x2b9ff8 = new THREE.Group();
   _0x2b9ff8.rotation.y = -0.18;
   _0x100dc0.add(_0x2b9ff8);
@@ -456,7 +466,8 @@
       this.kick.multiplyScalar(1 - K.approach(3, _0x375c91));
       this.offset.copy(this.follow.step(this.kick, _0x375c91));
       if (this.offset.x > 0) {
-        this.offset.x = _0x1102ba * Math.tanh(this.offset.x / _0x1102ba);
+        const _0x3e6c11 = _0x1102ba();
+        this.offset.x = _0x3e6c11 * Math.tanh(this.offset.x / _0x3e6c11);
       }
       _0x100dc0.position.copy(_0x5d9fd7).add(this.offset);
       const _0x3d510b = _0x4c33fa.left || _0x4c33fa.right || _0x4c33fa.other;

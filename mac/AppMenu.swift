@@ -70,6 +70,7 @@ extension AppDelegate {
             submenu("键盘布局", [("64 键", "64"), ("87 键", "87"), ("96 键", "96"), ("108 键", "108")],
                     selected: keyboardLayout) { $0.keyboardLayout = $1 },
             toggle("鼠标线", mouseCable) { $0.mouseCable.toggle() },
+            toggle("猫抓鼠标", mouseCat) { $0.mouseCat.toggle() },
             toggle("桌上的杯子（它会推下去）", cup) { $0.cup.toggle() },
             submenu("透明度", [("不透明", 1.0), ("85%", 0.85), ("70%", 0.7), ("55%", 0.55)] as [(String, Double)],
                     selected: opacity) { $0.opacity = $1 },

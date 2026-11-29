@@ -143,6 +143,10 @@ struct Settings {
     keyboard_color: String,
     /// Key layout: 64 (current), 87, 96 or 108 keys.
     keyboard_layout: String,
+    /// Whether the cat reaches for and reacts to the mouse.
+    mouse_cat: bool,
+    /// Keyboard offset from the centre of the front paws: "auto" or a number in world units.
+    board_shift: Value,
     /// How see-through the whole picture is, 1 solid.
     opacity: f64,
     /// Fade the whole picture to `hover_opacity` while the pointer is over the cat.
@@ -206,6 +210,13 @@ impl Host {
                 "108" => "108".to_string(),
                 _ => "64".to_string(),
             },
+            mouse_cat: self.store.get("mouseCat") != Some(&Value::Bool(false)),
+            board_shift: self
+                .store
+                .get("boardShift")
+                .filter(|v| v.is_number() || v.as_str() == Some("auto"))
+                .cloned()
+                .unwrap_or_else(|| json!("auto")),
             opacity: number("opacity").filter(|v| (0.3..=1.0).contains(v)).unwrap_or(1.0),
             hover_fade: self.store.get("hoverFade") == Some(&Value::Bool(true)),
             hover_opacity: number("hoverOpacity").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.55),
@@ -337,6 +348,9 @@ fn options(app: &AppHandle, _label: &str) -> Value {
         "board": if custom_board.is_some() { "custom" } else { s.keyboard_color.as_str() },
         "boardCustom": custom_board,
         "keyboardLayout": s.keyboard_layout,
+        // PUDDING-FORK[F019] 猫抓鼠标开关与键盘相对两脚中点的偏移。
+        "mouseCat": s.mouse_cat,
+        "boardShift": s.board_shift,
         "opacity": s.opacity,
         "hoverFade": s.hover_fade,
         "hoverOpacity": s.hover_opacity,
@@ -559,6 +573,7 @@ fn tick(app: &AppHandle) {
         }
         std::mem::replace(&mut h.pending_delta, (0.0, 0.0))
     };
+    let mouse_cat = host(app).settings().mouse_cat;
     let to_page = |frame: &(&str, (i32, i32), f64), x: f64, y: f64| {
         (((x - f64::from(frame.1 .0)) / frame.2).round() as i32, ((y - f64::from(frame.1 .1)) / frame.2).round() as i32)
     };
@@ -574,7 +589,7 @@ fn tick(app: &AppHandle) {
                 calls.push(format!("cat.cursor({},{})", cursor.0, cursor.1));
             }
         }
-        if delta != (0.0, 0.0) {
+        if mouse_cat && delta != (0.0, 0.0) {
             calls.push(format!("cat.mouseMove({:.1},{:.1})", delta.0, delta.1));
         }
         if !calls.is_empty() {
@@ -820,7 +835,9 @@ fn on_button(app: &AppHandle, button: Button, down: bool) {
         stop_pet(app);
         stop_drag(app);
     }
-    js(app, &format!("cat.mouseButton({down})"));
+    if host(app).settings().mouse_cat {
+        js(app, &format!("cat.mouseButton({down})"));
+    }
 }
 
 fn start_pet(app: &AppHandle, label: &'static str, window: &WebviewWindow, pointer: (f64, f64)) {
@@ -1180,6 +1197,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         action(app, "settings", "养猫设置…")?,
         separator(app)?,
         toggle(app, "隐私模式", "privacy", s.privacy)?,
+        toggle(app, "猫抓鼠标", "mouseCat", s.mouse_cat)?,
         toggle(app, "鼠标穿透", "clickThrough", s.click_through)?,
     ];
     if s.click_through {
@@ -1382,6 +1400,8 @@ fn settings_values(app: &AppHandle) -> Value {
         "mouseCable": s.mouse_cable,
         "keyboardColor": s.keyboard_color,
         "keyboardLayout": s.keyboard_layout,
+        "mouseCat": s.mouse_cat,
+        "boardShift": s.board_shift,
         "opacity": s.opacity,
         "hoverFade": s.hover_fade,
         "hoverOpacity": s.hover_opacity,
