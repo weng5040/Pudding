@@ -10,6 +10,7 @@ mod elevate;
 mod hook;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod keymap;
+mod logging;
 mod store;
 
 use std::collections::HashMap;
@@ -35,6 +36,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 use autostart::Mode;
 use hook::{Button, Input};
+use logging::{LogCategory, LogLevel};
 use store::Store;
 
 const DESIGN: (f64, f64) = (360.0, 368.0); // mac/App.swift designSize at scale 1
@@ -194,6 +196,13 @@ async fn trim_idle_memory() {
     {
         let _ = tauri::async_runtime::spawn_blocking(|| trim_process_tree_working_set(false)).await;
     }
+}
+
+/// Frontend batches already-aggregated events here. This is deliberately fire-and-forget:
+/// a logging failure must never make the cat's page fail.
+#[tauri::command]
+fn log_frontend(events: Vec<Value>) {
+    logging::log_frontend_batch(events);
 }
 
 const TRAY: &str = "tray";
@@ -449,6 +458,8 @@ fn timestamp() -> String {
 }
 
 fn log(text: &str) {
+    // Keep the old log.txt for crash triage and compatibility with existing tooling.
+    logging::log_event(LogLevel::Info, LogCategory::App, "legacy", json!({ "message": text }));
     // Logging must never take the app down.
     let dir = data_dir();
     let _ = fs::create_dir_all(&dir);
@@ -558,6 +569,12 @@ fn on_page_ready(app: &AppHandle, label: &'static str) {
         first && label == PANEL
     };
     log(&format!("page loaded for {label}"));
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::Window,
+        "page_ready",
+        json!({ "label": label, "first": first }),
+    );
     // The main cat keeps the memory; hand it over before anything else happens.
     if label == PANEL {
         js_to(app, label, &format!("cat.memory({})", memory(app)));
@@ -664,6 +681,12 @@ fn create_panel(app: &AppHandle, label: &'static str) -> tauri::Result<()> {
     panel.set_ignore_cursor_events(true)?;
     panel.show()?;
     log(&format!("{label} created"));
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::Window,
+        "panel_created",
+        json!({ "label": label, "width": size.width, "height": size.height, "scale": scale }),
+    );
     watch_page(app, label);
     Ok(())
 }
@@ -2128,6 +2151,20 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     setup_job_object();
     let dir = app.path().app_data_dir()?;
     let _ = DATA_DIR.set(dir.clone());
+    let version = app.package_info().version.to_string();
+    let logging_ready = logging::init(&dir, &version);
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::App,
+        "setup",
+        json!({
+            "version": version,
+            "pid": std::process::id(),
+            "elevated": elevate::is_elevated(),
+            "loggingMode": logging::mode().as_str(),
+            "loggingReady": logging_ready
+        }),
+    );
     app.manage(Mutex::new(Host {
         store: Store::open(dir.join("settings.json")),
         hook_ready: false,
@@ -2184,7 +2221,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![host_message, trim_idle_memory])
+        .invoke_handler(tauri::generate_handler![host_message, trim_idle_memory, log_frontend])
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .setup(|app| Ok(setup(app.handle())?))
         .build(tauri::generate_context!())

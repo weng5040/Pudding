@@ -65,6 +65,7 @@
 | F025 | 改造 | 创建 WebView2 后调用 `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)` | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `apply_low_memory` / 各窗口创建点、`win/Cargo.toml` | 生效中 | 旧 WebView2 运行时无 `ICoreWebView2_19` 时静默跳过 |
 | F026 | 改造 | WebGL 渲染器关闭 stencil、使用低功耗 GPU 偏好，像素比上限从 2.0 降到 1.5 | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `web/core.js` | 生效中 | 降低 GPU/渲染缓冲和 DPR 放大后的显存占用 |
 | F027 | 改造 | 深度睡眠时把渲染循环从 rAF 切换为 55/85 ms 定时器，并调用 `trim_idle_memory` 回收 WebView2 子进程工作集 | Pudding 本地低功耗需求 m09621；参考 qianyiai/KuroCat 的 `win_trim_process_tree_working_set` / `onDeepSleep` | `web/behavior.js`、`win/src/main.rs`、`win/Cargo.toml` | 生效中 | 空闲/深睡不再 60 Hz 唤醒；trim 每 30 秒最多一次，避免和渲染抢占 |
+| F028 | 新增 | 本地诊断日志 M1：`off` / `standard` / `diagnostic` 三档，按会话写 `manifest.json` 与分类 JSONL，后台有界队列、批量 flush、4 MB 轮换 | Pudding 本地诊断需求 m10099 | `win/src/logging.rs`、`win/src/main.rs`、`docs/LOGGING_DESIGN.md`、`CHANGELOG.md` | 生效中 | 默认 `off`；旧 `log.txt`/`status.txt` 保留；M2–M4 继续补 perf/web/UI |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 
