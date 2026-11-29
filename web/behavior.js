@@ -33,6 +33,9 @@
     hoverFade: false,
     hoverOpacity: 0.55,
     fadeMs: 300,
+    // PUDDING-FORK[F020] 猫白边和键盘白边宽度，0 = 关闭，1 = 原版。
+    outline: 1,
+    boardOutline: 1,
     altActive: false,
     // PUDDING-FORK[F019] 关掉后猫不再抓鼠标，键盘可用 boardShift 居中到两只前脚之间。
     mouseCat: true,
@@ -2232,6 +2235,9 @@
       // PUDDING-FORK[F019] 键盘跟随两脚中点；关掉猫抓鼠标时清空鼠标交互状态。
       if (_0x2460b2.setBoardShift) {
         _0x2460b2.setBoardShift(_0x2a97ed.boardShift);
+      }
+      if (_0x2460b2.setOutline) {
+        _0x2460b2.setOutline(_0x2a97ed.boardOutline);
       }
       if (_0x2a97ed.mouseCat === false) {
         _0x55cf5c.mouseDown = false;

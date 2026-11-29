@@ -57,6 +57,8 @@
     NumpadDivide: "/"
   };
   const _0x3ec850 = new Set(["Escape", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "ShiftLeft", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "ControlLeft", "AltLeft", "MetaLeft"]);
+  // PUDDING-FORK[F020] 键盘白边总系数：0 = 完全关闭，1 = 原版外观，3 = 300%。
+  let _0x4b1e5c = 1;
   const _0x5e7f43 = new THREE.Group();
   _0x5e7f43.position.set(0.28, 0.02, 1);
   _0x5e7f43.rotation.x = 0.06;
@@ -89,10 +91,24 @@
     return new THREE.Mesh(_0x40cf02, K.flat(_0x312604));
   }
   const _0x5e6621 = _0x1eff6d(_0x23dde4, _0x1f6d1d, _0x3984ee, 0.07, "#252523", 0);
-  const _0x434337 = _0x1eff6d(_0x23dde4 + 0.05, _0x1f6d1d + 0.05, _0x3984ee + 0.02, 0.09, "#f4f1e6", -0.01);
-  _0x434337.material.side = THREE.BackSide;
+  let _0x434337 = null;
+  const _0x4b7a2c = _0x2f34d7 => {
+    const _0x52c8f9 = _0x1eff6d(_0x23dde4 + 0.05 * _0x2f34d7, _0x1f6d1d + 0.05 * _0x2f34d7, _0x3984ee + 0.02 * _0x2f34d7, 0.09 * _0x2f34d7, "#f4f1e6", -0.01 * _0x2f34d7);
+    _0x52c8f9.material.side = THREE.BackSide;
+    if (!_0x434337) {
+      _0x434337 = _0x52c8f9;
+      _0x5e7f43.add(_0x434337);
+    } else {
+      _0x434337.geometry.dispose();
+      _0x434337.material.dispose();
+      _0x434337.geometry = _0x52c8f9.geometry;
+      _0x434337.material = _0x52c8f9.material;
+    }
+    _0x434337.visible = _0x2f34d7 > 0.001;
+  };
+  _0x4b7a2c(_0x4b1e5c);
   const _0x59fdeb = _0x1eff6d(_0x23dde4 - 0.05, _0x1f6d1d - 0.05, 0.01, 0.05, "#2b2b28", _0x3984ee);
-  _0x5e7f43.add(_0x434337, _0x5e6621, _0x59fdeb);
+  _0x5e7f43.add(_0x5e6621, _0x59fdeb);
   const _0x11118e = new Map();
   function _0x52e06d(_0x16c0f7) {
     if (!_0x11118e.has(_0x16c0f7)) {
@@ -267,6 +283,21 @@
       this.layout = _0x58a8a1;
       return true;
     },
+    setOutline(_0x3f7c2a) {
+      // PUDDING-FORK[F020] 键盘白边宽度，0 = 不绘制外壳，1 = 原版，3 = 300%。
+      const _0x4d7a2b = Number(_0x3f7c2a);
+      _0x4b1e5c = K.clamp(Number.isFinite(_0x4d7a2b) ? _0x4d7a2b : 1, 0, 3);
+      _0x4b7a2c(_0x4b1e5c);
+      for (const [_0x5e6c2d, _0x2b6d1e, _0x1e4f5c] of [
+        [_0x5d4c0a, 0.03, -2],
+        [_0x1b2a7e, 0.013, -1]
+      ]) {
+        _0x5e6c2d.scale.set(_0x26b14a + _0x2b6d1e * _0x4b1e5c, _0x4b9b80 + _0x2b6d1e * _0x4b1e5c, _0x30ff1c + _0x2b6d1e * _0x4b1e5c);
+        _0x5e6c2d.position.y = -_0x2b6d1e * _0x4b1e5c * 0.3;
+        _0x5e6c2d.visible = _0x4b1e5c > 0.001;
+      }
+      return _0x4b1e5c;
+    },
     setBoardShift(_0x3f7c2a) {
       // PUDDING-FORK[F019] "auto" 把键盘居中到两只前脚中点；数字表示相对这个中点的偏移。
       let _0x2c4d19 = K.cat && K.cat.home ? K.cat.home.x : 0.02;
@@ -412,7 +443,9 @@
     right: _0x521157(Math.PI / 2, -0.004)
   };
   const _0x3319aa = new THREE.Group();
-  _0x2b9ff8.add(_0xede778("#f4f1e6", 0.03, -2), _0xede778("#1d1d1b", 0.013, -1), _0x32a674, _0x499123.left, _0x499123.right, _0x45dd0e.mesh, _0x1b1795, ..._0x56ce16, _0x3319aa);
+  const _0x5d4c0a = _0xede778("#f4f1e6", 0.03, -2);
+  const _0x1b2a7e = _0xede778("#1d1d1b", 0.013, -1);
+  _0x2b9ff8.add(_0x5d4c0a, _0x1b2a7e, _0x32a674, _0x499123.left, _0x499123.right, _0x45dd0e.mesh, _0x1b1795, ..._0x56ce16, _0x3319aa);
   const _0x31d489 = new THREE.MeshBasicMaterial({
     color: "#b9d84f",
     transparent: true,

@@ -44,6 +44,8 @@
     depthTest: false
   });
   const _0x496b41 = new THREE.Group();
+  // PUDDING-FORK[F020] 猫白边总系数：0 = 完全关闭，1 = 原版外观，2 = 200%。
+  let _0x3a5e0e = 1;
   const _0x3db8b2 = _0x3eee63(0.02, 0, 0.05);
   _0x496b41.position.copy(_0x3db8b2);
   K.scene.add(_0x496b41);
@@ -376,7 +378,7 @@
       fill: _0x14a777.arms[_0x23fd51 < 0 ? 0 : 1],
       outline: _0x2195eb,
       order: 1,
-      edge: _0x2a8370 => _0x319b1a.outer ? 0.022 : _0x3d778b(-0.03, 0.012, _0x2eb9d4(0.06, 0.2, _0x2a8370))
+      edge: _0x2a8370 => (_0x319b1a.outer ? 0.022 : _0x3d778b(-0.03, 0.012, _0x2eb9d4(0.06, 0.2, _0x2a8370))) * _0x3a5e0e
     });
     _0x4103cb.line = _0x319b1a;
     _0x4103cb.all = _0x496b41.children.slice(_0x2872c7);
@@ -493,7 +495,8 @@
       }
       _0x58ae39.lerpVectors(_0x542f04, _0x218246.position, 0.5);
       _0x218246.scale.set(0.17, 0.1, 0.15);
-      _0x218246.userData.rim.scale.copy(_0x218246.scale).addScalar(0.016);
+      _0x218246.userData.rim.scale.copy(_0x218246.scale).addScalar(0.016 * _0x3a5e0e);
+      _0x218246.userData.rim.visible = _0x3a5e0e > 0.001;
       _0x218246.userData.rim.position.copy(_0x218246.position);
       _0x218246.userData.rim.quaternion.copy(_0x218246.quaternion);
       const _0x20b685 = _0x2314a6[_0x48a129];
@@ -633,7 +636,7 @@
     const _0x592465 = ([_0x588bd4, _0x5d37eb]) => [_0x588bd4 * (1 + (_0x244a04 - 1) * _0x2eb9d4(-0.06, 0.2, _0x5d37eb)), -0.06 + (_0x5d37eb + 0.06) * (1 + (_0x244a04 - 1) * 0.6)];
     const _0x43c7fd = _0x17a3cf.length - 1;
     const _0x239afb = _0x17a3cf.map(_0x592465).map(([_0x3beb3b, _0x1b5273], _0x203b6e) => [_0x3beb3b && _0x3beb3b + _0x1537dd, _0x1b5273 + _0x1537dd * (_0x203b6e / _0x43c7fd) ** 2]);
-    const _0x470261 = _0x59e971(_0x244a04, _0x1537dd && 0.024);
+    const _0x470261 = _0x59e971(_0x244a04, _0x1537dd && 0.024 * _0x3a5e0e);
     const [[_0x436cab, _0x3817c7], [_0x24149e, _0x34b8ec]] = _0x239afb;
     const _0x3294a0 = _0x1ac034 => _0x436cab + (_0x24149e - _0x436cab) * (_0x1ac034 - _0x3817c7) / (_0x34b8ec - _0x3817c7);
     let _0x50d1e8 = _0x3817c7;
@@ -665,8 +668,8 @@
     return _0x57ffef;
   };
   const _0x556745 = {};
-  const _0x10a135 = _0x41d229 => _0x556745[_0x41d229] ||= (() => {
-    const _0x737fe1 = [0, 0.026].map(_0x47774c => {
+  const _0x10a135 = _0x41d229 => _0x556745[_0x41d229 + ":" + _0x3a5e0e.toFixed(4)] ||= (() => {
+    const _0x737fe1 = [0, 0.026 * _0x3a5e0e].map(_0x47774c => {
       const _0x3671da = _0x50e4a7(_0x10a82c(_0x41d229, _0x47774c));
       _0x3671da.setAttribute("rest", _0x50e4a7(_0x10a82c(1, _0x47774c)).attributes.position);
       _0x3671da.computeVertexNormals();
@@ -693,6 +696,7 @@
     } = _0x10a135(_0x2dbf11);
     _0x5697a3.mesh.geometry = _0x564ab4;
     _0x5697a3.rim.geometry = _0x3a6c12;
+    _0x5697a3.rim.visible = _0x3a5e0e > 0.001;
     _0x5697a3.tilt = _0xb09c2e(_0x2dbf11);
     _0x5697a3.meet = _0x3eee63(_0x5697a3.s * _0x363dcf[0], _0x363dcf[1], 0);
     _0x3d4901(_0x5697a3, -_0x5697a3.s * _0x5697a3.tilt, -0.12);
@@ -984,7 +988,7 @@
     radial: 14,
     fill: _0x14a777.tail,
     outline: _0x104fde,
-    edge: 0.022,
+    edge: () => 0.022 * _0x3a5e0e,
     capStart: false
   });
   const _0x3f16ce = _0x3eee63(0, 0, 0);
@@ -1001,10 +1005,10 @@
       fill: _0x14a777.arms[_0x3bcbaf < 0 ? 0 : 1],
       outline: _0x2195eb,
       order: 20,
-      edge: _0x344079 => _0x10c050.outer ? 0.022 : _0x3d778b(-0.03, 0.012, _0x2eb9d4(0.14, 0.42, _0x344079)),
+      edge: _0x344079 => (_0x10c050.outer ? 0.022 : _0x3d778b(-0.03, 0.012, _0x2eb9d4(0.14, 0.42, _0x344079))) * _0x3a5e0e,
       halo: {
         material: _0x104fde,
-        edge: _0x3f11c0,
+        edge: () => _0x3f11c0 * _0x3a5e0e,
         order: -1
       }
     });
@@ -1179,12 +1183,16 @@
     }
     _0xc6af65.rim.position.copy(_0xc6af65.paw.position);
     _0xc6af65.rim.quaternion.copy(_0xc6af65.paw.quaternion);
-    _0xc6af65.rim.scale.copy(_0xc6af65.paw.scale).addScalar(0.013);
+    _0xc6af65.rim.scale.copy(_0xc6af65.paw.scale).addScalar(0.013 * _0x3a5e0e);
+    _0xc6af65.rim.visible = _0x3a5e0e > 0.001;
     _0xc6af65.halo.position.copy(_0xc6af65.paw.position);
     _0xc6af65.halo.quaternion.copy(_0xc6af65.paw.quaternion);
-    _0xc6af65.halo.scale.copy(_0xc6af65.paw.scale).addScalar(_0x3f11c0 + 0.001);
+    _0xc6af65.halo.scale.copy(_0xc6af65.paw.scale).addScalar(_0x3f11c0 * _0x3a5e0e + 0.001);
     for (const _0xe4322a of [_0xc6af65.halo, ..._0xc6af65.limb.halo]) {
-      _0xe4322a.visible = !_0xc6af65.limb.line.outer;
+      _0xe4322a.visible = !_0xc6af65.limb.line.outer && _0x3a5e0e > 0.001;
+    }
+    for (const _0xe4322a of _0xc6af65.limb.rims) {
+      _0xe4322a.visible = _0x3a5e0e > 0.001;
     }
     const _0x309294 = _0x4e6563 > 0 && _0x3a0ae3 > 0 ? _0x4d081a => _0x5969af(_0x4d081a) * (1 - _0x3a0ae3 * 0.18 * _0x4e6563 * _0x2eb9d4(0.2, 0.6, _0x4d081a)) : _0x5969af;
     const _0x30fd19 = _0x193a97.subVectors(_0x9b6673, _0x17a6ce).normalize();
@@ -1282,6 +1290,9 @@
       }
     }
     _0x2c5fa6.update((_0x3392e6, _0x248c31) => _0x807d3c.getPoint(_0x3392e6, _0x248c31), _0x3403fa => (_0x3d778b(0.085, 0.068, _0x3403fa) + K.smooth(0.8, 1, _0x3403fa) * 0.014) * _0xf94d89.tail);
+    for (const _0x4d7f8a of _0x2c5fa6.rims) {
+      _0x4d7f8a.visible = _0x3a5e0e > 0.001;
+    }
   }
   const _0x3d2f55 = {
     none: [],
@@ -1300,6 +1311,7 @@
   const _0xce8cc1 = {
     style: "2d",
     coat: "black",
+    outline: 1,
     pattern: "auto",
     eye: "auto",
     shine: "classic",
@@ -1335,7 +1347,12 @@
     _0x590cef.scale.setScalar(_0xf94d89.head);
     _0x590cef.position.y = _0x198434 + _0x7fcdb7.y * 0.8 * (_0xf94d89.head - 1);
     _0x1dd640.userData.size.set(_0x5a8968, 1, _0x5a8968 * 0.82);
-    _0x25fae1.userData.size.set(_0x5a8968 + 0.045, 1.018, _0x5a8968 * 0.82 + 0.04);
+    _0x25fae1.userData.size.set(_0x5a8968 + 0.045 * _0x3a5e0e, 1 + 0.018 * _0x3a5e0e, _0x5a8968 * 0.82 + 0.04 * _0x3a5e0e);
+    _0x25fae1.visible = _0x3a5e0e > 0.001;
+    _0x5281a9.scale.set(_0x7fcdb7.x + 0.024 * _0x3a5e0e, _0x7fcdb7.y + 0.024 * _0x3a5e0e, _0x7fcdb7.z + 0.02 * _0x3a5e0e);
+    _0x5281a9.visible = _0x3a5e0e > 0.001;
+    _0x31f17c.uniforms.uWidth.value = 0.05 * _0x3a5e0e;
+    _0x2e8e16.visible = _0xce8cc1.style !== "3d" && _0x3a5e0e > 0.001;
     for (const _0x332f2f of _0x1776b1) {
       _0x332f2f.shoulderLocal.x = _0x332f2f.s * 0.27 * _0x5a8968;
     }
@@ -1354,6 +1371,8 @@
     const _0xa4f6a6 = _0x261f88 || COATS[_0xce8cc1.coat] || COATS.black;
     const _0x229fd3 = _0xa4f6a6.tabby && (_0xce8cc1.pattern === "tabby" || _0xce8cc1.pattern === "auto" && _0xa4f6a6.striped);
     const _0x243c4a = _0xce8cc1.style === "3d";
+    _0x3a5e0e = K.clamp(Number(_0xce8cc1.outline), 0, 2);
+    if (!Number.isFinite(_0x3a5e0e)) _0x3a5e0e = 1;
     _0x49156f.cheek = _0xa4f6a6.cheek || 0;
     K.setFur({
       ..._0xa4f6a6,
@@ -1370,7 +1389,8 @@
     K.mouseProp.setStyle(_0xce8cc1.style);
     K.mouseProp.setCable(_0xce8cc1.cable !== false);
     _0x3c7e21(_0xce8cc1);
-    _0x2e8e16.visible = !_0x243c4a;
+    _0x2e8e16.visible = !_0x243c4a && _0x3a5e0e > 0.001;
+    _0x31f17c.uniforms.uWidth.value = 0.05 * _0x3a5e0e;
     _0x31f17c.uniforms.uColor.value.set(_0xa4f6a6.ink || _0xa4f6a6.arm);
     _0x104fde.color.set(_0xa4f6a6.rim);
     _0x2195eb.color.set(_0xa4f6a6.arm);
