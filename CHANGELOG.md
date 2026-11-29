@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 轻量化：精简 WebView2 后台参数并限制 V8 堆为 48 MB；WebView2 启用官方低内存目标级别；WebGL 关闭 stencil、使用低功耗 GPU 偏好并把像素比上限降到 1.5。
+
 ## [0.0.7-beta.1] - 2026-11-29
 
 ### Added

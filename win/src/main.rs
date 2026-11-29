@@ -44,7 +44,34 @@ const STATS: &str = "stats";
 const CUSTOM: &str = "custom";
 /// Every webview gets the same arguments, since they share one data folder: WebView2's own
 /// defaults, plus letting the purr (Web Audio) start without a click on the page.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+///
+/// PUDDING-FORK[F024] Trim Chromium's background work and cap the V8 heap so a desktop pet
+/// does not reserve browser-sized caches while idle. These must stay identical for every
+/// webview in the same WebView2 data folder, or Windows rejects later windows with 0x8007139F.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,BackForwardCache,MediaRouter,OptimizationHints --disable-background-networking --disable-sync --disable-extensions --disable-gpu-shader-disk-cache --js-flags=--max-old-space-size=48 --autoplay-policy=no-user-gesture-required";
+
+/// PUDDING-FORK[F025] Ask WebView2 for its official low-memory target level. This tells
+/// Chromium/V8/Blink/Skia to shed idle caches more aggressively; older WebView2 runtimes
+/// simply do not expose ICoreWebView2_19, in which case this is a no-op.
+#[cfg(windows)]
+fn apply_low_memory(window: &WebviewWindow) {
+    let _ = window.with_webview(|webview| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        };
+        use windows_core::Interface;
+        unsafe {
+            if let Ok(core) = webview.controller().CoreWebView2() {
+                if let Ok(wv19) = core.cast::<ICoreWebView2_19>() {
+                    let _ = wv19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn apply_low_memory(_window: &WebviewWindow) {}
 const TRAY: &str = "tray";
 const DEV: bool = cfg!(debug_assertions);
 /// tauri.conf.json `identifier`, which names the app data folder in %APPDATA%.
@@ -507,6 +534,7 @@ fn create_panel(app: &AppHandle, label: &'static str) -> tauri::Result<()> {
             }
         })
         .build()?;
+    apply_low_memory(&panel);
     let origin = saved_origin(app, label).unwrap_or_else(|| default_origin(app, label, size));
     panel.set_position(origin)?;
     panel.set_ignore_cursor_events(true)?;
@@ -1523,6 +1551,7 @@ fn open_settings(app: &AppHandle) {
         .build();
     match built {
         Ok(window) => {
+            apply_low_memory(&window);
             // The settings page is a fixed-width, vertically resizable panel. Tauri's
             // `inner_size` above is in logical pixels, which becomes 694 px wide at 125%
             // scaling; use physical pixels here so the client area is 555 px on every DPI.
@@ -1616,7 +1645,10 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
         })
         .build();
     match built {
-        Ok(window) => hide_on_close(window),
+        Ok(window) => {
+            apply_low_memory(&window);
+            hide_on_close(window);
+        }
         Err(error) => log(&format!("custom window failed: {error}")),
     }
 }
@@ -1649,6 +1681,7 @@ fn open_stats(app: &AppHandle) {
         .build();
     match built {
         Ok(window) => {
+            apply_low_memory(&window);
             let _ = window.show();
             let _ = window.set_focus();
             hide_on_close(window);
