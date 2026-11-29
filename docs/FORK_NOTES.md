@@ -7,8 +7,8 @@
 | 项目 | 值 |
 |---|---|
 | 上游基线 | KeyCat `v1.3.2`（从发布包恢复的源码，放在仓库外，例如 `D:\KeyCat\v1.3.2`） |
-| 上次核对日期 | 2026-11-28 |
-| Pudding 版本 | `v0.0.5-beta.1` |
+| 上次核对日期 | 2026-11-29 |
+| Pudding 版本 | `v0.0.6+test.1` |
 | 对照方式 | `tools/fork-sync/compare.mjs` 按文件做哈希对比，生成 `docs/fork-reports/keycat-vX.Y.Z.md` |
 
 上游 `ElloboDK/KeyCat` 公开仓库目前只保留站点文件，不提供完整应用源码。新版本源码需要从官方发布包恢复，或使用你本地保留的恢复目录；恢复目录只作对照，不进入 Pudding 构建。
@@ -50,6 +50,7 @@
 | F010 | 精简 | 删除第二只猫、番茄钟、投喂罐罐、桌上杯子及全部开关 | KeyCat `v1.3.2` | `win/src/main.rs`、`web/settings.html`、`web/tuning.js`、`web/behavior.js`、`web/keyboard.js`、`web/stats.html` | 生效中 | 功能与入口全部移除；键盘主题中的 `cup` 颜色键是合法配色字段，保留 |
 | F011 | 修复 / 改造 | 自定义窗口固定 555px 宽、仅高度可调，默认 555×1111 | KeyCat 默认 960×720 | `win/src/main.rs` 的 `open_custom` | 生效中 | 与设置窗口一致，使用 `PhysicalSize` 锁定宽度；重开复用同一个 WebView2 |
 | F012 | 改造 | Beta / Pre-release 版本停用自动更新与后台定时检查，仅提示手动下载测试版 | KeyCat 所有版本共用稳定版 updater | `win/src/main.rs` 的 `is_prerelease` / `request_update_check` / `open_releases`、`web/settings.html` | 生效中 | `releases/latest` 指向稳定通道，beta 只能从 Releases 页面手动替换 |
+| F013 | 修复 | 多键按住时松开最新键，爪子直接短移到该爪仍按住的上一键，不再先收爪再伸出 | KeyCat issue #43 的 v1.2.0 修复仍保留 0.1s 抬爪延迟 | `web/behavior.js` 的 `keyup` 回退分支、`web/keyboard.js` 的 `releaseAll` | 生效中 | 若上一键已按住超过 0.1s，立即接管当前 `paw.key`，保留短移动动画；快速连击仍走原有 0.1s 防抖 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 

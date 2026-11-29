@@ -477,8 +477,20 @@
       for (const _0x4afaa0 of Object.values(_0x364911)) {
         _0x4afaa0.held = _0x4afaa0.held.filter(_0x47a325 => _0x47a325 !== _0x1c667c);
         if (_0x4afaa0.key === _0x1c667c) {
-          _0x4afaa0.down = false;
-          _0x4afaa0.liftedAt = _0x3d4ae9;
+          // PUDDING-FORK[F013] 上一键已按住超过 0.1s 时直接短移到该键，避免先收爪再伸出。
+          const _0x2f2a4a = _0x4afaa0.held[_0x4afaa0.held.length - 1];
+          if (_0x2f2a4a && _0x3d4ae9 - (_0x2f2a4a.pressedAt ?? -100) > 0.1) {
+            _0x4afaa0.from.copy(_0x4afaa0.pos);
+            _0x4afaa0.key = _0x2f2a4a;
+            _0x4afaa0.t0 = _0x3d4ae9;
+            _0x4afaa0.dur = _0x3d9992(_0x4afaa0.pos.distanceTo(_0x2460b2.keyTop(_0x2f2a4a, _0x4eb54f)) * 0.09, 0.05, 0.1);
+            _0x4afaa0.down = true;
+            _0x4afaa0.lift = 1;
+            _0x4afaa0.liftedAt = -100;
+          } else {
+            _0x4afaa0.down = false;
+            _0x4afaa0.liftedAt = _0x3d4ae9;
+          }
         }
       }
       return;
@@ -526,6 +538,7 @@
     if (_0x4b58f1(_0x3d4ae9)) {
       _0x28ef8b = "R";
     }
+    _0x1c667c.pressedAt = _0x3d4ae9;
     const _0x2c52b3 = _0x24abaf(_0x1c667c, _0x28ef8b, _0x3d4ae9);
     _0x2c52b3.held.push(_0x1c667c);
     _0x55cf5c.strokes.push(_0x3d4ae9);

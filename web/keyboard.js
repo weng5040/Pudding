@@ -173,6 +173,7 @@
         x: _0x259bb6,
         z: _0x5d4721,
         down: false,
+        pressedAt: -100,
         glow: 0,
         depth: 0,
         weight: 0
@@ -186,6 +187,7 @@
       for (const _0x1ba9f3 of _0x12f97c.values()) {
         _0x1ba9f3.down = false;
         _0x1ba9f3.weight = 0;
+        _0x1ba9f3.pressedAt = -100;
       }
     },
     weigh(_0x445cae, _0x50a36e, _0x113878 = []) {
