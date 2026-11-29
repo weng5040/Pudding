@@ -1276,6 +1276,29 @@ fn run_settings_action(app: &AppHandle, action: &str) {
         "update" | "update:check" => request_update_check(app),
         "install" | "update:install" => install_update(app),
         "releases" => open_releases(),
+        "logOff" => {
+            let ok = logging::set_config_mode("off");
+            log(&format!("log mode off saved={ok}"));
+            refresh_settings_window(app);
+        }
+        "logStandard" => {
+            let ok = logging::set_config_mode("standard");
+            log(&format!("log mode standard saved={ok}"));
+            refresh_settings_window(app);
+        }
+        "logDiagnostic" => {
+            let ok = logging::set_config_mode("diagnostic");
+            log(&format!("log mode diagnostic saved={ok}"));
+            refresh_settings_window(app);
+        }
+        "openLogs" => {
+            logging::open_logs();
+        }
+        "exportLogs" => {
+            let result = logging::export_logs();
+            log(&format!("export logs: {result}"));
+            refresh_settings_window(app);
+        }
         _ => log(&format!("unknown settings action: {action}")),
     }
 }
@@ -1674,6 +1697,7 @@ fn host_state(app: &AppHandle) -> Value {
         "platform": "windows",
         "version": app.package_info().version.to_string(),
         "update": update,
+        "logging": logging::status(),
         "notes": if h.page_failed { vec!["猫的页面未加载，详见 log.txt".to_string()] } else { Vec::<String>::new() },
     })
 }

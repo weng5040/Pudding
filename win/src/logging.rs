@@ -21,6 +21,8 @@ const QUEUE_CAPACITY: usize = 4096;
 
 static CONFIG: OnceLock<LogConfig> = OnceLock::new();
 static LOGGER: OnceLock<LoggerHandle> = OnceLock::new();
+static SESSION_DIR: OnceLock<PathBuf> = OnceLock::new();
+static SESSION_NAME: OnceLock<String> = OnceLock::new();
 static DROPPED: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -302,6 +304,8 @@ pub fn init(dir: &Path, app_version: &str) -> bool {
     if fs::create_dir_all(&session_dir).is_err() {
         return false;
     }
+    let _ = SESSION_DIR.set(session_dir.clone());
+    let _ = SESSION_NAME.set(session.clone());
     let manifest = json!({
         "schema": "pudding-log/1",
         "session": session,
@@ -334,6 +338,96 @@ pub fn mode() -> LogMode {
 
 pub fn dropped_events() -> u64 {
     DROPPED.load(Ordering::Relaxed)
+}
+
+/// Snapshot for the settings page. `mode` is what this process is logging at; `configured`
+/// is what the next launch will use after the user changes it.
+pub fn status() -> Value {
+    let config = CONFIG.get();
+    let logs_dir = config.map(|c| c.dir.join("logs"));
+    json!({
+        "mode": config.map(|c| c.mode.as_str()).unwrap_or("off"),
+        "configured": config.map(|c| config_mode(&c.dir).as_str()).unwrap_or("off"),
+        "session": SESSION_NAME.get().cloned().unwrap_or_default(),
+        "dir": logs_dir.map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+        "sessionDir": SESSION_DIR.get().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+        "dropped": dropped_events(),
+    })
+}
+
+/// Persist a mode for the next launch. The active writer keeps its current mode until then.
+pub fn set_config_mode(mode: &str) -> bool {
+    let Some(config) = CONFIG.get() else {
+        return false;
+    };
+    let Some(mode) = LogMode::parse(mode) else {
+        return false;
+    };
+    let _ = fs::create_dir_all(&config.dir);
+    fs::write(
+        config.dir.join("log_config.json"),
+        serde_json::to_string_pretty(&json!({ "mode": mode.as_str() })).unwrap_or_default(),
+    )
+    .is_ok()
+}
+
+/// Open the logs folder in Explorer/Finder.
+pub fn open_logs() -> bool {
+    let Some(config) = CONFIG.get() else {
+        return false;
+    };
+    let dir = config.dir.join("logs");
+    let _ = fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer").arg(&dir).spawn().is_ok()
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("open").arg(&dir).spawn().is_ok()
+    }
+}
+
+/// Zip the current session into `<session>/export.zip` without adding a zip crate.
+pub fn export_logs() -> Value {
+    let Some(session_dir) = SESSION_DIR.get() else {
+        return json!({ "ok": false, "error": "诊断日志未启用" });
+    };
+    let archive = session_dir.join("export.zip");
+    if archive.exists() {
+        let _ = fs::remove_file(&archive);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        fn ps_quote(path: &Path) -> String {
+            path.to_string_lossy().replace('\'', "''")
+        }
+        let pattern = session_dir.join("*");
+        let script = format!(
+            "Compress-Archive -Path '{}' -DestinationPath '{}' -Force",
+            ps_quote(&pattern),
+            ps_quote(&archive)
+        );
+        match std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .output()
+        {
+            Ok(output) if output.status.success() => {
+                json!({ "ok": true, "path": archive.to_string_lossy() })
+            }
+            Ok(output) => json!({
+                "ok": false,
+                "error": String::from_utf8_lossy(&output.stderr).to_string()
+            }),
+            Err(error) => json!({ "ok": false, "error": error.to_string() }),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        json!({ "ok": false, "error": "Windows only" })
+    }
 }
 
 /// Append one structured event. Safe from any thread; never blocks the caller.

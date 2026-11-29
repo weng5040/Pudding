@@ -658,6 +658,25 @@ function updateLook() {
     ask.hidden = !!h().keyboardAllowed;
   });
 
+  c = card(p, '诊断日志');
+  seg(row(c, '日志模式', { hint: '标准模式每 30 秒记录一次性能摘要；诊断模式记录更细，适合排查问题。切换后下次启动生效。' }),
+    [['关闭', 'off'], ['标准', 'standard'], ['诊断', 'diagnostic']],
+    () => h().logging?.configured || 'off',
+    value => send({ run: value === 'off' ? 'logOff' : value === 'standard' ? 'logStandard' : 'logDiagnostic' }), 3);
+  const logInfo = row(c, '当前会话');
+  const logState = el('span', 'value');
+  logInfo.head.append(logState);
+  const logPath = el('div', 'hint');
+  logInfo.append(logPath);
+  updates.push(() => {
+    const l = h().logging || {};
+    logState.textContent = l.mode === 'off' ? '未启用' : (l.session || '准备中');
+    const pending = l.configured && l.configured !== l.mode ? '；模式切换将在下次启动生效' : '';
+    const dropped = l.dropped ? `；队列已丢弃 ${l.dropped} 条` : '';
+    logPath.textContent = `${l.dir ? '目录：' + l.dir : '日志目录尚未创建'}${dropped}${pending}`;
+  });
+  actions(c, [['打开日志目录', () => send({ run: 'openLogs' })], ['导出当前会话', () => send({ run: 'exportLogs' })]]);
+
   c = card(p, '关于');
   const about = row(c, 'Pudding');
   updates.push(() => { about.head.firstChild.textContent = h().version ? `Pudding v${h().version}` : 'Pudding'; });

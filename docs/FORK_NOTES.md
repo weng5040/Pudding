@@ -68,6 +68,7 @@
 | F028 | 新增 | 本地诊断日志 M1：`off` / `standard` / `diagnostic` 三档，按会话写 `manifest.json` 与分类 JSONL，后台有界队列、批量 flush、4 MB 轮换 | Pudding 本地诊断需求 m10099 | `win/src/logging.rs`、`win/src/main.rs`、`docs/LOGGING_DESIGN.md`、`CHANGELOG.md` | 生效中 | 默认 `off`；旧 `log.txt`/`status.txt` 保留；M2–M4 继续补 perf/web/UI |
 | F029 | 新增 | 本地诊断日志 M2：按 Job Object 枚举 WebView2 子进程，定时采样 PID/角色/Working Set/Private Bytes/CPU/句柄，并记录 `trim_idle_memory` 的回收数量 | Pudding 本地诊断需求 m10099 | `win/src/perf.rs`、`win/src/main.rs`、`win/src/logging.rs`、`CHANGELOG.md` | 生效中 | 标准模式 30 秒一次，诊断模式 5 秒一次；采样线程只向有界日志队列投递，不阻塞 UI |
 | F030 | 新增 | 本地诊断日志 M3：前端错误、未处理 Promise、console.error、WebGL context lost、long task、可见性与帧/睡眠/调度指标批量上报 `web.jsonl` / `crash.jsonl` / `perf.jsonl` | Pudding 本地诊断需求 m10099 | `web/logging.js`、`web/behavior.js`、`win/src/logging.rs`、四个 HTML | 生效中 | 前端队列上限 32/2 秒批量发送；日志关闭时后端直接丢弃，不改变页面行为 |
+| F031 | 新增 | 本地诊断日志 M4：设置页系统页新增诊断日志卡，支持 `off` / `standard` / `diagnostic` 模式写入、状态显示、打开日志目录和导出 `export.zip` | Pudding 本地诊断需求 m10099 | `web/settings.html`、`win/src/logging.rs`、`win/src/main.rs`、`docs/LOGGING_DESIGN.md`、`CHANGELOG.md` | 生效中 | 模式切换下次启动生效；诊断模式 10 分钟自动停止待后续实现 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 
