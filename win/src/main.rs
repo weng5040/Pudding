@@ -149,6 +149,8 @@ struct Settings {
     board_shift: Value,
     /// White outline width of the cat, 0 = off, 1 = original, 2 = 200%.
     outline: f64,
+    /// Grey outline width of the front arms, 0 = off, 1 = original, 2 = 200%.
+    arm_outline: f64,
     /// White outline width of the keyboard, 0 = off, 1 = original, 3 = 300%.
     board_outline: f64,
     /// How see-through the whole picture is, 1 solid.
@@ -222,6 +224,7 @@ impl Host {
                 .cloned()
                 .unwrap_or_else(|| json!("auto")),
             outline: number("outline").filter(|v| (0.0..=2.0).contains(v)).unwrap_or(1.0),
+            arm_outline: number("armOutline").filter(|v| (0.0..=2.0).contains(v)).unwrap_or(1.0),
             board_outline: number("boardOutline").filter(|v| (0.0..=3.0).contains(v)).unwrap_or(1.0),
             opacity: number("opacity").filter(|v| (0.3..=1.0).contains(v)).unwrap_or(1.0),
             hover_fade: self.store.get("hoverFade") == Some(&Value::Bool(true)),
@@ -359,6 +362,7 @@ fn options(app: &AppHandle, _label: &str) -> Value {
         "boardShift": s.board_shift,
         // PUDDING-FORK[F020] 猫与键盘的白边宽度，0 为完全关闭。
         "outline": s.outline,
+        "armOutline": s.arm_outline,
         "boardOutline": s.board_outline,
         "opacity": s.opacity,
         "hoverFade": s.hover_fade,
@@ -741,8 +745,14 @@ fn on_input(app: &AppHandle, input: Input) {
             }
         }
         Input::Button { button, down } => on_button(app, button, down),
-        // Feed the wheel like a vertical mouse move, as the mac build does.
-        Input::Wheel(notches) => host(app).pending_delta.1 += -notches * 0.4,
+        // Feed the wheel like a vertical mouse move and keep the wheel animation.
+        Input::Wheel(notches) => {
+            let mouse_cat = host(app).settings().mouse_cat;
+            if mouse_cat {
+                host(app).pending_delta.1 += -notches * 0.4;
+                js(app, &format!("cat.mouseWheel({notches})"));
+            }
+        }
     }
 }
 
@@ -845,7 +855,12 @@ fn on_button(app: &AppHandle, button: Button, down: bool) {
         stop_drag(app);
     }
     if host(app).settings().mouse_cat {
-        js(app, &format!("cat.mouseButton({down})"));
+        let name = match button {
+            Button::Left => "left",
+            Button::Right => "right",
+            Button::Other => "other",
+        };
+        js(app, &format!("cat.mouseButton({down},\"{name}\")"));
     }
 }
 
@@ -1413,6 +1428,7 @@ fn settings_values(app: &AppHandle) -> Value {
         "boardShift": s.board_shift,
         // PUDDING-FORK[F020] 猫与键盘的白边宽度，0 为完全关闭。
         "outline": s.outline,
+        "armOutline": s.arm_outline,
         "boardOutline": s.board_outline,
         "opacity": s.opacity,
         "hoverFade": s.hover_fade,

@@ -305,7 +305,8 @@
         _0x2c4d19 += _0x3f7c2a;
       }
       _0x5e7f43.position.x = _0x2c4d19;
-      _0x5d9fd7.x = -1.2 + (_0x5e7f43.position.x - 0.28);
+      // PUDDING-FORK[F021] 键盘左移时鼠标底座跟着走，但不能越过画布左边界被截断。
+      _0x5d9fd7.x = Math.max(-1.2, -1.2 + (_0x5e7f43.position.x - 0.28));
       _0x1f0b50.x = _0x5e7f43.position.x - _0x23dde4 / 2 + 0.1;
     },
     size: {
@@ -503,6 +504,8 @@
         this.offset.x = _0x3e6c11 * Math.tanh(this.offset.x / _0x3e6c11);
       }
       _0x100dc0.position.copy(_0x5d9fd7).add(this.offset);
+      // PUDDING-FORK[F021] 鼠标的弹簧偏移也不能把它推出画布左边界。
+      _0x100dc0.position.x = Math.max(-1.2, _0x100dc0.position.x);
       const _0x3d510b = _0x4c33fa.left || _0x4c33fa.right || _0x4c33fa.other;
       this.pressed += ((_0x3d510b ? 1 : 0) - this.pressed) * K.approach(30, _0x375c91);
       for (const _0x29fcf6 of ["left", "right", "other"]) {

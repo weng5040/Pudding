@@ -407,6 +407,8 @@ const flag = key => [() => v()[key], on => set(key, on)];
   toggle(row(c, '立体效果（3D）', { hint: '关掉是平面贴纸的样子。' }), () => v().style === '3d', on => set('style', on ? '3d' : '2d'));
   slider(row(c, '猫咪白边', { hint: '猫咪外圈的白色描边宽度，拖到 0 完全关闭。' }), { min: 0, max: 200, step: 5, def: 100, reset: () => set('outline', 1) },
     () => Math.round((v().outline ?? 1) * 100), x => `${x}%`, x => set('outline', x / 100));
+  slider(row(c, '手臂/爪子灰边', { hint: '猫咪两只前臂和爪子的灰色描边宽度，拖到 0 完全关闭。' }), { min: 0, max: 200, step: 5, def: 100, reset: () => set('armOutline', 1) },
+    () => Math.round((v().armOutline ?? 1) * 100), x => `${x}%`, x => set('armOutline', x / 100));
   toggle(row(c, '节日装扮', { hint: '过节戴帽子或围巾，冬天毛更蓬。' }), ...flag('festival'));
 
   c = card(p, '拍照');
