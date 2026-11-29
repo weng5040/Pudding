@@ -54,6 +54,40 @@
     eyes: 1,
     tail: 1
   };
+  // PUDDING-FORK[F015] Opacity is updated per frame so hover fades instead of jumping.
+  const _0x6f2d1a = {
+    base: 1,
+    shown: 1,
+    target: 1,
+    hovering: false,
+    enabled: false,
+    hoverOpacity: 0.55,
+    fadeMs: 300
+  };
+  function _0x3c7e21(_0x22d4e5) {
+    const _0x2d8f1c = Number(_0x22d4e5.opacity);
+    const _0x35c4e7 = Number(_0x22d4e5.hoverOpacity);
+    const _0x4b7c90 = Number(_0x22d4e5.fadeMs);
+    _0x6f2d1a.base = K.clamp(Number.isFinite(_0x2d8f1c) ? _0x2d8f1c : 1, 0.3, 1);
+    _0x6f2d1a.hoverOpacity = K.clamp(Number.isFinite(_0x35c4e7) ? _0x35c4e7 : 0.55, 0.3, 1);
+    _0x6f2d1a.fadeMs = K.clamp(Number.isFinite(_0x4b7c90) ? _0x4b7c90 : 300, 100, 2000);
+    _0x6f2d1a.enabled = !!_0x22d4e5.hoverFade;
+    _0x6f2d1a.target = _0x6f2d1a.hovering && _0x6f2d1a.enabled ? Math.min(_0x6f2d1a.base, _0x6f2d1a.hoverOpacity) : _0x6f2d1a.base;
+    if (!_0x6f2d1a.hovering) {
+      _0x6f2d1a.shown = _0x6f2d1a.base;
+    }
+    K.renderer.domElement.style.opacity = _0x6f2d1a.shown.toFixed(4);
+  }
+  function _0x2e5b83(_0x1a6d3d, _0x4c62f7) {
+    _0x6f2d1a.hovering = !!_0x1a6d3d;
+    _0x6f2d1a.target = _0x6f2d1a.hovering && _0x6f2d1a.enabled ? Math.min(_0x6f2d1a.base, _0x6f2d1a.hoverOpacity) : _0x6f2d1a.base;
+    const _0x1f7bc0 = Math.min(1, Math.max(0, _0x4c62f7 / (_0x6f2d1a.fadeMs / 1000)));
+    _0x6f2d1a.shown += (_0x6f2d1a.target - _0x6f2d1a.shown) * _0x1f7bc0;
+    if (Math.abs(_0x6f2d1a.target - _0x6f2d1a.shown) < 0.001) {
+      _0x6f2d1a.shown = _0x6f2d1a.target;
+    }
+    K.renderer.domElement.style.opacity = _0x6f2d1a.shown.toFixed(4);
+  }
   const _0xf94d89 = {
     ..._0x23c9b6
   };
@@ -1331,7 +1365,7 @@
     K.keyboard.setTheme(_0xce8cc1.board, _0x25a866);
     K.mouseProp.setStyle(_0xce8cc1.style);
     K.mouseProp.setCable(_0xce8cc1.cable !== false);
-    K.renderer.domElement.style.opacity = K.clamp(Number(_0xce8cc1.opacity) || 1, 0.3, 1);
+    _0x3c7e21(_0xce8cc1);
     _0x2e8e16.visible = !_0x243c4a;
     _0x31f17c.uniforms.uColor.value.set(_0xa4f6a6.ink || _0xa4f6a6.arm);
     _0x104fde.color.set(_0xa4f6a6.rim);
@@ -1414,6 +1448,8 @@
     updateTail: _0x384b63,
     turnEar: _0x3d4901,
     setLook: _0x360105,
+    setHoverOptions: _0x3c7e21,
+    setHover: _0x2e5b83,
     look: _0xce8cc1,
     coat: _0x49156f,
     shape: _0xf94d89,
