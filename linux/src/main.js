@@ -80,6 +80,7 @@ function settings() {
   const scale = number('catScale');
   const opacity = number('opacity');
   const outline = number('outline');
+  const armOutline = number('armOutline');
   const boardOutline = number('boardOutline');
   const tune = store.get('tune');
   return {
@@ -99,6 +100,7 @@ function settings() {
     keyboardColor: text('keyboardColor', 'cream'),
     keyboardLayout: ['87', '96', '108'].includes(text('keyboardLayout', '64')) ? text('keyboardLayout', '64') : '64',
     outline: outline >= 0 && outline <= 2 ? outline : 1,
+    armOutline: armOutline >= 0 && armOutline <= 2 ? armOutline : 1,
     boardOutline: boardOutline >= 0 && boardOutline <= 3 ? boardOutline : 1,
     opacity: opacity >= 0.3 && opacity <= 1 ? opacity : 1,
     privacy: on('privacy'),
@@ -179,6 +181,7 @@ function options(id) {
     mouseCat: s.mouseCat,
     boardShift: s.boardShift,
     outline: s.outline,
+    armOutline: s.armOutline,
     boardOutline: s.boardOutline,
     opacity: s.opacity,
     privacy: s.privacy,
@@ -455,8 +458,11 @@ function onInput(event) {
       onButton(event.button, event.down === true);
       break;
     case 'wheel':
-      // Fed like a vertical mouse move, as the mac build does.
-      if (Number.isFinite(event.notches)) host.pendingDelta.y += -event.notches * 0.4;
+      // Feed the wheel like a vertical mouse move and keep the wheel animation.
+      if (Number.isFinite(event.notches) && settings().mouseCat) {
+        host.pendingDelta.y += -event.notches * 0.4;
+        js(`cat.mouseWheel(${event.notches})`);
+      }
       break;
     default:
   }
@@ -484,7 +490,7 @@ function onButton(button, down) {
     stopPet();
     stopDrag();
   }
-  if (settings().mouseCat) js(`cat.mouseButton(${down})`);
+  if (settings().mouseCat) js(`cat.mouseButton(${down},'${button || 'other'}')`);
 }
 
 function startPet(cat, pointer) {

@@ -121,6 +121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         get { defaults.object(forKey: "outline") as? Double ?? 1 }
         set { defaults.set(newValue, forKey: "outline") }
     }
+    /// Grey outline width of the front arms, 0 = off, 1 = original, 2 = 200%.
+    var armOutline: Double {
+        get { defaults.object(forKey: "armOutline") as? Double ?? 1 }
+        set { defaults.set(newValue, forKey: "armOutline") }
+    }
     /// White outline width of the keyboard, 0 = off, 1 = original, 3 = 300%.
     var boardOutline: Double {
         get { defaults.object(forKey: "boardOutline") as? Double ?? 1 }
@@ -268,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return ["style": style, "coat": cat.isMain ? coat : coat2, "pattern": cat.isMain ? pattern : "auto",
                 "eye": eyeColor, "shine": eyeShine, "blush": blush, "whiskers": whiskers, "collar": collar,
                 "softPoints": softPoints, "gloves": gloves, "cable": mouseCable, "board": keyboardColor, "keyboardLayout": keyboardLayout,
-                "mouseCat": mouseCat, "boardShift": boardShift, "outline": outline, "boardOutline": boardOutline, "opacity": opacity,
+                "mouseCat": mouseCat, "boardShift": boardShift, "outline": outline, "armOutline": armOutline, "boardOutline": boardOutline, "opacity": opacity,
                 "privacy": privacy, "sleepAfter": sleepAfter > 0 ? sleepAfter : 1e9, "tune": tune,
                 "sound": sound, "festival": festival, "cup": cup, "pomodoro": cat.isMain && pomodoro,
                 "role": role, "persist": cat.isMain]
@@ -382,6 +387,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MainActor.assumeIsolated {
                 guard let self, self.mouseCat else { return }
                 self.pendingDelta.y += -event.scrollingDeltaY * 0.4
+                self.js("cat.mouseWheel(\(-event.scrollingDeltaY * 0.4))")
             }
         }
         let buttons: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp]
@@ -389,7 +395,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MainActor.assumeIsolated {
                 guard let self, self.mouseCat else { return }
                 let down = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
-                self.js("cat.mouseButton(\(down))")
+                let name = event.buttonNumber == 0 ? "left" : event.buttonNumber == 1 ? "right" : "other"
+                self.js("cat.mouseButton(\(down), \"\(name)\")")
             }
         }
     }

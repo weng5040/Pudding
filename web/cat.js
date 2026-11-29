@@ -46,6 +46,8 @@
   const _0x496b41 = new THREE.Group();
   // PUDDING-FORK[F020] 猫白边总系数：0 = 完全关闭，1 = 原版外观，2 = 200%。
   let _0x3a5e0e = 1;
+  // PUDDING-FORK[F021] 手臂灰边单独控制，不再跟随猫白边。
+  let _0x4b0b1f = 1;
   const _0x3db8b2 = _0x3eee63(0.02, 0, 0.05);
   _0x496b41.position.copy(_0x3db8b2);
   K.scene.add(_0x496b41);
@@ -378,7 +380,7 @@
       fill: _0x14a777.arms[_0x23fd51 < 0 ? 0 : 1],
       outline: _0x2195eb,
       order: 1,
-      edge: _0x2a8370 => (_0x319b1a.outer ? 0.022 : _0x3d778b(-0.03, 0.012, _0x2eb9d4(0.06, 0.2, _0x2a8370))) * _0x3a5e0e
+      edge: _0x2a8370 => (_0x319b1a.outer ? 0.022 : _0x3d778b(-0.03, 0.012, _0x2eb9d4(0.06, 0.2, _0x2a8370))) * _0x4b0b1f
     });
     _0x4103cb.line = _0x319b1a;
     _0x4103cb.all = _0x496b41.children.slice(_0x2872c7);
@@ -495,8 +497,8 @@
       }
       _0x58ae39.lerpVectors(_0x542f04, _0x218246.position, 0.5);
       _0x218246.scale.set(0.17, 0.1, 0.15);
-      _0x218246.userData.rim.scale.copy(_0x218246.scale).addScalar(0.016 * _0x3a5e0e);
-      _0x218246.userData.rim.visible = _0x3a5e0e > 0.001;
+      _0x218246.userData.rim.scale.copy(_0x218246.scale).addScalar(0.016 * _0x4b0b1f);
+      _0x218246.userData.rim.visible = _0x4b0b1f > 0.001;
       _0x218246.userData.rim.position.copy(_0x218246.position);
       _0x218246.userData.rim.quaternion.copy(_0x218246.quaternion);
       const _0x20b685 = _0x2314a6[_0x48a129];
@@ -1005,7 +1007,7 @@
       fill: _0x14a777.arms[_0x3bcbaf < 0 ? 0 : 1],
       outline: _0x2195eb,
       order: 20,
-      edge: _0x344079 => (_0x10c050.outer ? 0.022 : _0x3d778b(-0.03, 0.012, _0x2eb9d4(0.14, 0.42, _0x344079))) * _0x3a5e0e,
+      edge: _0x344079 => (_0x10c050.outer ? 0.022 : _0x3d778b(-0.03, 0.012, _0x2eb9d4(0.14, 0.42, _0x344079))) * _0x4b0b1f,
       halo: {
         material: _0x104fde,
         edge: () => _0x3f11c0 * _0x3a5e0e,
@@ -1183,8 +1185,8 @@
     }
     _0xc6af65.rim.position.copy(_0xc6af65.paw.position);
     _0xc6af65.rim.quaternion.copy(_0xc6af65.paw.quaternion);
-    _0xc6af65.rim.scale.copy(_0xc6af65.paw.scale).addScalar(0.013 * _0x3a5e0e);
-    _0xc6af65.rim.visible = _0x3a5e0e > 0.001;
+    _0xc6af65.rim.scale.copy(_0xc6af65.paw.scale).addScalar(0.013 * _0x4b0b1f);
+    _0xc6af65.rim.visible = _0x4b0b1f > 0.001;
     _0xc6af65.halo.position.copy(_0xc6af65.paw.position);
     _0xc6af65.halo.quaternion.copy(_0xc6af65.paw.quaternion);
     _0xc6af65.halo.scale.copy(_0xc6af65.paw.scale).addScalar(_0x3f11c0 * _0x3a5e0e + 0.001);
@@ -1312,6 +1314,7 @@
     style: "2d",
     coat: "black",
     outline: 1,
+    armOutline: 1,
     pattern: "auto",
     eye: "auto",
     shine: "classic",
@@ -1373,6 +1376,8 @@
     const _0x243c4a = _0xce8cc1.style === "3d";
     _0x3a5e0e = K.clamp(Number(_0xce8cc1.outline), 0, 2);
     if (!Number.isFinite(_0x3a5e0e)) _0x3a5e0e = 1;
+    _0x4b0b1f = K.clamp(Number(_0xce8cc1.armOutline), 0, 2);
+    if (!Number.isFinite(_0x4b0b1f)) _0x4b0b1f = 1;
     _0x49156f.cheek = _0xa4f6a6.cheek || 0;
     K.setFur({
       ..._0xa4f6a6,

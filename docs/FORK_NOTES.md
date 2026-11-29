@@ -58,6 +58,7 @@
 | F018 | 新增 | 键盘布局切换：内置 64 / 87 / 96 / 108 四种配列，外壳、键帽造型和配色保持现有 Pudding 外观，键距按布局自适应 | Pudding 本地需求（参考 qianyiai/KuroCat 的键盘类型切换） | `web/keyboardLayouts.js`、`web/keyboard.js`、`web/behavior.js`、`web/settings.html`、`win/src/main.rs`、`mac/App.swift`、`mac/AppMenu.swift`、`linux/src/main.js` | 生效中 | 设置键 `keyboardLayout`，默认 `64`；固定 2.41×0.91×0.12 外壳，按 `unit` 自动缩放键距；三端菜单与设置页同名 |
 | F019 | 新增 | `mouseCat` 开关关闭后猫不再抓鼠标、鼠标道具收起、外壳停止投递鼠标移动；键盘可用 `boardShift` 居中到两只前脚之间 | Pudding 本地需求 issue #19 | `win/src/main.rs` 的 `Settings` / `options` / `pump` / `on_button` / `build_menu`、`web/keyboard.js`、`web/behavior.js`、`web/settings.html`、`mac/App.swift`、`mac/AppMenu.swift`、`linux/src/main.js` | 生效中 | `mouseCat` 默认 true；`boardShift` 默认 `"auto"`，数字为相对两脚中点的世界单位偏移；键盘整体平移后键帽、`surfaceAt`、`keyTop` 沿用 group 坐标 |
 | F020 | 新增 | 猫咪白边与键盘白边宽度可调：`outline` 0–2、`boardOutline` 0–3，0 = 完全不绘制描边壳 | Pudding 本地需求 issue #23 | `web/cat.js`、`web/keyboard.js`、`web/behavior.js`、`web/settings.html`、`win/src/main.rs`、`mac/App.swift`、`linux/src/main.js`、`win/src/store.rs` | 生效中 | `outline` 默认 1（100%），`boardOutline` 默认 1（100%）；0 时隐藏全部描边壳，避免只调透明留下灰边；设置页以百分比滑杆呈现 |
+| F021 | 新增 | 手臂/爪子灰边独立于猫咪白边：`armOutline` 0–2，0 = 完全不绘制手臂与前爪灰色描边 | Pudding 本地需求 m08701 | `web/cat.js`、`web/settings.html`、`win/src/main.rs`、`win/src/store.rs`、`mac/App.swift`、`linux/src/main.js` | 生效中 | 猫咪白边仍控制身体/头部/耳朵/尾巴的白色描边；手臂与前爪的灰色 rim 单独受 `armOutline` 控制 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 
