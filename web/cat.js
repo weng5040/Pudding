@@ -48,7 +48,8 @@
   let _0x3a5e0e = 1;
   // PUDDING-FORK[F021] 手臂灰边单独控制，不再跟随猫白边。
   let _0x4b0b1f = 1;
-  const _0x3db8b2 = _0x3eee63(0.02, 0, 0.05);
+  // PUDDING-FORK[F022] 小猫整体固定在画布水平中轴；尾巴不参与居中计算。
+  const _0x3db8b2 = _0x3eee63(0.0, 0, 0.05);
   _0x496b41.position.copy(_0x3db8b2);
   K.scene.add(_0x496b41);
   const _0x23c9b6 = {
@@ -1194,7 +1195,7 @@
       _0xe4322a.visible = !_0xc6af65.limb.line.outer && _0x3a5e0e > 0.001;
     }
     for (const _0xe4322a of _0xc6af65.limb.rims) {
-      _0xe4322a.visible = _0x3a5e0e > 0.001;
+      _0xe4322a.visible = _0x4b0b1f > 0.001;
     }
     const _0x309294 = _0x4e6563 > 0 && _0x3a0ae3 > 0 ? _0x4d081a => _0x5969af(_0x4d081a) * (1 - _0x3a0ae3 * 0.18 * _0x4e6563 * _0x2eb9d4(0.2, 0.6, _0x4d081a)) : _0x5969af;
     const _0x30fd19 = _0x193a97.subVectors(_0x9b6673, _0x17a6ce).normalize();

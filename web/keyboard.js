@@ -60,7 +60,8 @@
   // PUDDING-FORK[F020] 键盘白边总系数：0 = 完全关闭，1 = 原版外观，3 = 300%。
   let _0x4b1e5c = 1;
   const _0x5e7f43 = new THREE.Group();
-  _0x5e7f43.position.set(0.28, 0.02, 1);
+  // PUDDING-FORK[F022] 初始位置与小猫身体中轴一致，实际位置由 setBoardShift 更新。
+  _0x5e7f43.position.set(0.0, 0.02, 1);
   _0x5e7f43.rotation.x = 0.06;
   K.scene.add(_0x5e7f43);
   const _0xkeyGroup = new THREE.Group();
@@ -300,7 +301,7 @@
     },
     setBoardShift(_0x3f7c2a) {
       // PUDDING-FORK[F019] "auto" 把键盘居中到两只前脚中点；数字表示相对这个中点的偏移。
-      let _0x2c4d19 = K.cat && K.cat.home ? K.cat.home.x : 0.02;
+      let _0x2c4d19 = K.cat && K.cat.home ? K.cat.home.x : 0.0;
       if (typeof _0x3f7c2a === "number" && Number.isFinite(_0x3f7c2a)) {
         _0x2c4d19 += _0x3f7c2a;
       }
