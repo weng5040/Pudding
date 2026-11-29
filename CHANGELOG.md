@@ -9,6 +9,7 @@
 ### Changed
 
 - 轻量化：精简 WebView2 后台参数并限制 V8 堆为 48 MB；WebView2 启用官方低内存目标级别；WebGL 关闭 stencil、使用低功耗 GPU 偏好并把像素比上限降到 1.5。
+- 深度睡眠低功耗：空闲时改用 55 ms 定时器（约 18 fps），深睡时改用 85 ms（约 12 fps），不再保持 60 Hz rAF 唤醒；深睡时调用 `trim_idle_memory` 回收 WebView2 子进程工作集（30 秒节流）。
 
 ## [0.0.7-beta.1] - 2026-11-29
 

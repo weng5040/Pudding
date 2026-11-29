@@ -72,6 +72,130 @@ fn apply_low_memory(window: &WebviewWindow) {
 
 #[cfg(not(windows))]
 fn apply_low_memory(_window: &WebviewWindow) {}
+
+/// PUDDING-FORK[F027] Keep WebView2's browser/GPU/renderer helpers in a Job Object so the
+/// deep-sleep memory trim can find every child process even when Argus only sampled the main
+/// process. KILL_ON_JOB_CLOSE also prevents orphaned msedgewebview2.exe processes.
+#[cfg(windows)]
+static WINDOWS_JOB_HANDLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(not(windows))]
+fn setup_job_object() {}
+
+#[cfg(windows)]
+fn setup_job_object() {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return;
+        }
+        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        limits.BasicLimitInformation.LimitFlags =
+            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
+        let configured = SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &limits as *const _ as *const std::ffi::c_void,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        );
+        if configured == 0 || AssignProcessToJobObject(job, GetCurrentProcess()) == 0 {
+            let _ = CloseHandle(job);
+            return;
+        }
+        WINDOWS_JOB_HANDLE.store(job as usize, Ordering::Relaxed);
+    }
+}
+
+/// PUDDING-FORK[F027] Ask Windows to return cold WebView2 pages to the OS. This is the same
+/// working-set trim KuroCat performs when its cat enters deep sleep; the 30 s throttle keeps it
+/// from fighting the renderer while the cat is still waking up.
+#[cfg(windows)]
+fn trim_process_tree_working_set(force: bool) {
+    use std::sync::atomic::AtomicU64;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::JobObjects::{
+        JobObjectBasicProcessIdList, QueryInformationJobObject, JOBOBJECT_BASIC_PROCESS_ID_LIST,
+    };
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SET_QUOTA};
+
+    static LAST_TRIM_MS: AtomicU64 = AtomicU64::new(0);
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let prev = LAST_TRIM_MS.load(Ordering::Relaxed);
+    if !force && now_ms.saturating_sub(prev) < 30_000 {
+        return;
+    }
+    LAST_TRIM_MS.store(now_ms, Ordering::Relaxed);
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetProcessWorkingSetSize(
+            h_process: isize,
+            dw_minimum_working_set_size: usize,
+            dw_maximum_working_set_size: usize,
+        ) -> i32;
+    }
+
+    unsafe {
+        let raw_job = WINDOWS_JOB_HANDLE.load(Ordering::Relaxed);
+        if raw_job == 0 {
+            return;
+        }
+        let job = raw_job as windows_sys::Win32::Foundation::HANDLE;
+        const MAX_PIDS: usize = 64;
+        let header_size = std::mem::size_of::<JOBOBJECT_BASIC_PROCESS_ID_LIST>();
+        let buf_len = header_size + MAX_PIDS * std::mem::size_of::<usize>();
+        let mut buf = vec![0u8; buf_len];
+        let mut returned = 0u32;
+        let ok = QueryInformationJobObject(
+            job,
+            JobObjectBasicProcessIdList,
+            buf.as_mut_ptr() as *mut std::ffi::c_void,
+            buf_len as u32,
+            &mut returned,
+        );
+        if ok == 0 {
+            return;
+        }
+        let list = &*(buf.as_ptr() as *const JOBOBJECT_BASIC_PROCESS_ID_LIST);
+        let count = (list.NumberOfProcessIdsInList as usize).min(MAX_PIDS);
+        let pids_ptr = std::ptr::addr_of!(list.ProcessIdList) as *const usize;
+        let self_pid = std::process::id();
+        for i in 0..count {
+            let pid = *pids_ptr.add(i) as u32;
+            if pid == 0 || pid == self_pid {
+                continue;
+            }
+            let h = OpenProcess(PROCESS_SET_QUOTA, 0, pid);
+            if !h.is_null() {
+                let _ = SetProcessWorkingSetSize(h as isize, usize::MAX, usize::MAX);
+                let _ = CloseHandle(h);
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn trim_process_tree_working_set(_force: bool) {}
+
+#[tauri::command]
+async fn trim_idle_memory() {
+    #[cfg(windows)]
+    {
+        let _ = tauri::async_runtime::spawn_blocking(|| trim_process_tree_working_set(false)).await;
+    }
+}
+
 const TRAY: &str = "tray";
 const DEV: bool = cfg!(debug_assertions);
 /// tauri.conf.json `identifier`, which names the app data folder in %APPDATA%.
@@ -2001,6 +2125,7 @@ fn start_update_checks(app: &AppHandle) {
 // MARK: Lifecycle
 
 fn setup(app: &AppHandle) -> tauri::Result<()> {
+    setup_job_object();
     let dir = app.path().app_data_dir()?;
     let _ = DATA_DIR.set(dir.clone());
     app.manage(Mutex::new(Host {
@@ -2059,7 +2184,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![host_message])
+        .invoke_handler(tauri::generate_handler![host_message, trim_idle_memory])
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .setup(|app| Ok(setup(app.handle())?))
         .build(tauri::generate_context!())
