@@ -1870,6 +1870,17 @@
       const _0x284d6b = _0x45a4a4 * 0.27;
       _0x464c6e.sprite.scale.set(_0x284d6b * _0x464c6e.sprite.userData.aspect, _0x284d6b, 1);
       _0x464c6e.sprite.position.copy(_0x464c6e.sprite.userData.base).add(_0x1cdb26(0, 0.22 + _0x42588b(0, 0.25, _0x5693a3) * 0.14, 0));
+      // PUDDING-FORK[F014] 键帽提示按屏幕左右边缘内收，避免靠近窗口边缘时被裁切。
+      _0x403cd3(_0x464c6e.sprite.position, _0x285ef6);
+      const _0x2f7a1c = _0x464c6e.sprite.scale.x * 0.5 * 95;
+      const _0x1d0c4e = _0x285ef6.x + _0x2f7a1c - window.innerWidth + 6;
+      if (_0x1d0c4e > 0) {
+        _0x464c6e.sprite.position.x -= _0x1d0c4e / 95;
+      }
+      const _0x3b7e2a = _0x285ef6.x - _0x2f7a1c - 6;
+      if (_0x3b7e2a < 0) {
+        _0x464c6e.sprite.position.x += -_0x3b7e2a / 95;
+      }
       _0x464c6e.sprite.material.opacity = _0x464fbd;
       if (_0x464fbd <= 0) {
         _0xb35ef1.remove(_0x464c6e.sprite);
