@@ -290,7 +290,20 @@ vec4 mvPosition = mv;`);
     }
     const _0x419c87 = document.createElement("canvas");
     const _0x230bd2 = _0x37049e.length > 1;
-    _0x419c87.width = _0x230bd2 ? 256 : 128;
+    let _0x2d7a1e = 128;
+    let _0x4b6d2e = _0x230bd2 ? 46 : 62;
+    if (_0x16daa4 === "cap" && _0x230bd2) {
+      // PUDDING-FORK[F014] 多字符键帽按实际文字宽度生成画布，避免固定 256px 过宽。
+      const _0x2a1e8f = _0x419c87.getContext("2d");
+      _0x2a1e8f.font = `bold ${_0x4b6d2e}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
+      const _0x1c3f28 = _0x2a1e8f.measureText(_0x37049e).width;
+      _0x2d7a1e = Math.max(128, Math.min(320, Math.ceil(_0x1c3f28) + 56));
+      const _0x4b0a1c = _0x2d7a1e - 56;
+      if (_0x1c3f28 > _0x4b0a1c) {
+        _0x4b6d2e = Math.max(28, Math.floor(_0x4b6d2e * _0x4b0a1c / _0x1c3f28));
+      }
+    }
+    _0x419c87.width = _0x2d7a1e;
     _0x419c87.height = 128;
     const _0x4f1d82 = _0x419c87.getContext("2d");
     if (_0x16daa4 === "cap") {
@@ -310,7 +323,7 @@ vec4 mvPosition = mv;`);
       _0x407228(_0x4f1d82, _0x2338a0, _0x3f35b9, _0x30f470, _0x67cd94, _0x4006b6);
       _0x4f1d82.stroke();
       _0x4f1d82.fillStyle = "#1b1b1b";
-      _0x4f1d82.font = `bold ${_0x230bd2 ? 46 : 62}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
+      _0x4f1d82.font = `bold ${_0x4b6d2e}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
       _0x4f1d82.textAlign = "center";
       _0x4f1d82.textBaseline = "middle";
       _0x4f1d82.fillText(_0x37049e, _0x419c87.width / 2, _0x3f35b9 + _0x67cd94 / 2 + 3);
