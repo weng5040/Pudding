@@ -74,6 +74,7 @@ jobs:
             'docs/LOGGING_DESIGN.md',
             'win/src/logging.rs',
             'win/src/perf.rs',
+            'web/logging.js',
             'docs/release-notes/TEMPLATE.md',
             '.github/workflows/build.yml',
             '.github/workflows/main-pr-guard.yml',

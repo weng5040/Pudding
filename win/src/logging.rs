@@ -126,6 +126,20 @@ impl LogCategory {
         }
     }
 
+    fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "app" => Some(Self::App),
+            "perf" => Some(Self::Perf),
+            "web" => Some(Self::Web),
+            "input" => Some(Self::Input),
+            "settings" => Some(Self::Settings),
+            "update" => Some(Self::Update),
+            "window" => Some(Self::Window),
+            "crash" => Some(Self::Crash),
+            _ => None,
+        }
+    }
+
     fn file_name(self) -> &'static str {
         match self {
             Self::App => "app.jsonl",
@@ -359,9 +373,14 @@ pub fn log_frontend_batch(events: Vec<Value>) {
             .and_then(Value::as_str)
             .and_then(LogLevel::parse)
             .unwrap_or(LogLevel::Info);
+        let category = item
+            .get("cat")
+            .and_then(Value::as_str)
+            .and_then(LogCategory::parse)
+            .unwrap_or(LogCategory::Web);
         let event = item.get("event").and_then(Value::as_str).unwrap_or("frontend");
         let data = item.get("data").cloned().unwrap_or_else(|| item.clone());
-        log_event(level, LogCategory::Web, event, data);
+        log_event(level, category, event, data);
     }
 }
 
@@ -475,5 +494,12 @@ mod tests {
         assert_eq!(LogCategory::Perf.file_name(), "perf.jsonl");
         assert_eq!(LogCategory::Web.file_name(), "web.jsonl");
         assert_eq!(LogCategory::Crash.file_name(), "crash.jsonl");
+    }
+
+    #[test]
+    fn parses_frontend_categories() {
+        assert_eq!(LogCategory::parse("perf"), Some(LogCategory::Perf));
+        assert_eq!(LogCategory::parse("CRASH"), Some(LogCategory::Crash));
+        assert_eq!(LogCategory::parse("nonsense"), None);
     }
 }
