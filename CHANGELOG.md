@@ -11,6 +11,7 @@
 - 本地诊断日志 M1（logging-core）：可选 `off` / `standard` / `diagnostic` 三档；按会话写入 `%APPDATA%\com.weng5040.pudding\logs\session-*\`，包含 `manifest.json` 和分类 JSONL；后台有界队列批量落盘，单文件 4 MB 轮换；默认关闭，旧 `log.txt` 继续保留。
 - 本地诊断日志 M2（logging-perf）：按 Job Object 枚举全部 WebView2 子进程，标准模式每 30 秒、诊断模式每 5 秒采样 PID、角色、Working Set、Private Bytes、单核 CPU 百分比和句柄数写入 `perf.jsonl`；同时记录 `trim_idle_memory` 实际回收的进程数。
 - 本地诊断日志 M3（logging-web/crash）：捕获页面 JS 错误、未处理 Promise、console.error、WebGL context lost、long task 与页面可见性；主面板每 10 秒聚合上报 fps、frame p95、调度方式、睡眠状态、hit 状态与 renderer.info。
+- 本地诊断日志 M4（logging-ui）：设置页系统页新增诊断日志卡，可查看当前模式、session、日志目录与队列丢弃数，切换关闭 / 标准 / 诊断模式，打开日志目录并导出当前会话的 `export.zip`。
 
 ### Changed
 
