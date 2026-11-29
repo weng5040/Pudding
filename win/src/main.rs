@@ -189,7 +189,7 @@ impl Host {
             keyboard_color: text("keyboardColor", "cream"),
             opacity: number("opacity").filter(|v| (0.3..=1.0).contains(v)).unwrap_or(1.0),
             hover_fade: self.store.get("hoverFade") == Some(&Value::Bool(true)),
-            hover_opacity: number("hoverOpacity").filter(|v| (0.3..=1.0).contains(v)).unwrap_or(0.55),
+            hover_opacity: number("hoverOpacity").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.55),
             fade_ms: number("fadeMs").filter(|v| (100.0..=2000.0).contains(v)).unwrap_or(300.0),
             privacy: self.store.get("privacy") == Some(&Value::Bool(true)),
             click_through: self.store.get("clickThrough") == Some(&Value::Bool(true)),
