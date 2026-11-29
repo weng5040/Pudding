@@ -69,6 +69,9 @@
   const _0x23dde4 = _0x29d823 * 15 + 0.16;
   const _0x1f6d1d = _0x29d823 * 5 + 0.16;
   const _0x3984ee = 0.12;
+  // PUDDING-FORK[F023] 鼠标固定区域宽度与区域/键盘之间的安全间距。
+  const _0x7b2e11 = 0.56;
+  const _0x4c9d22 = 0.08;
   function _0x1eff6d(_0x3a911c, _0x12718f, _0x427c75, _0x37457c, _0x312604, _0x236430) {
     const _0x2ca072 = new THREE.Shape();
     const _0xf545a8 = -_0x3a911c / 2;
@@ -299,15 +302,26 @@
       }
       return _0x4b1e5c;
     },
-    setBoardShift(_0x3f7c2a) {
-      // PUDDING-FORK[F019] "auto" 把键盘居中到两只前脚中点；数字表示相对这个中点的偏移。
-      let _0x2c4d19 = K.cat && K.cat.home ? K.cat.home.x : 0.0;
-      if (typeof _0x3f7c2a === "number" && Number.isFinite(_0x3f7c2a)) {
-        _0x2c4d19 += _0x3f7c2a;
+    setBoardShift(_0x3f7c2a, _0x2d3d6c = true) {
+      // PUDDING-FORK[F023] 桌面布局：没有鼠标区域时键盘单独居中；有鼠标区域时
+      // “鼠标固定区域 + 间距 + 键盘”整体居中到小猫身体中轴。
+      const _0x2c4d19 = (K.cat && K.cat.home ? K.cat.home.x : 0.0) + (typeof _0x3f7c2a === "number" && Number.isFinite(_0x3f7c2a) ? _0x3f7c2a : 0);
+      const _0x3c1f2a = _0x2d3d6c ? _0x7b2e11 + _0x4c9d22 + _0x23dde4 : _0x23dde4;
+      const _0x1b3e77 = _0x2c4d19 - _0x3c1f2a / 2;
+      if (_0x2d3d6c) {
+        _0x5d9fd7.x = _0x1b3e77 + _0x7b2e11 / 2;
+        K.mouseProp.bounds = {
+          xMin: _0x1b3e77 + 0.02,
+          xMax: _0x1b3e77 + _0x7b2e11 - 0.02,
+          zMin: _0x5d9fd7.z - 0.16,
+          zMax: _0x5d9fd7.z + 0.16
+        };
+        _0x5e7f43.position.x = _0x1b3e77 + _0x7b2e11 + _0x4c9d22 + _0x23dde4 / 2;
+      } else {
+        _0x5d9fd7.x = _0x2c4d19 - 0.9;
+        K.mouseProp.bounds = null;
+        _0x5e7f43.position.x = _0x2c4d19;
       }
-      _0x5e7f43.position.x = _0x2c4d19;
-      // PUDDING-FORK[F021] 键盘左移时鼠标底座跟着走，但不能越过画布左边界被截断。
-      _0x5d9fd7.x = Math.max(-1.2, -1.2 + (_0x5e7f43.position.x - 0.28));
       _0x1f0b50.x = _0x5e7f43.position.x - _0x23dde4 / 2 + 0.1;
     },
     size: {
@@ -496,17 +510,27 @@
     turning: 0,
     rippleAge: 1,
     flat: true,
+    // PUDDING-FORK[F023] 鼠标固定活动区域；null 表示旧版无边界行为（隐藏鼠标时）。
+    bounds: null,
     follow: new K.Spring(_0x546437(0, 0, 0), 4, 0.75),
     update(_0x375c91, _0x4c33fa) {
       this.kick.multiplyScalar(1 - K.approach(3, _0x375c91));
       this.offset.copy(this.follow.step(this.kick, _0x375c91));
-      if (this.offset.x > 0) {
+      if (this.bounds) {
+        this.offset.x = Math.min(Math.max(this.offset.x, this.bounds.xMin - _0x5d9fd7.x), this.bounds.xMax - _0x5d9fd7.x);
+        this.offset.z = Math.min(Math.max(this.offset.z, this.bounds.zMin - _0x5d9fd7.z), this.bounds.zMax - _0x5d9fd7.z);
+      } else if (this.offset.x > 0) {
         const _0x3e6c11 = _0x1102ba();
         this.offset.x = _0x3e6c11 * Math.tanh(this.offset.x / _0x3e6c11);
       }
       _0x100dc0.position.copy(_0x5d9fd7).add(this.offset);
-      // PUDDING-FORK[F021] 鼠标的弹簧偏移也不能把它推出画布左边界。
-      _0x100dc0.position.x = Math.max(-1.2, _0x100dc0.position.x);
+      if (this.bounds) {
+        _0x100dc0.position.x = Math.min(Math.max(_0x100dc0.position.x, this.bounds.xMin), this.bounds.xMax);
+        _0x100dc0.position.z = Math.min(Math.max(_0x100dc0.position.z, this.bounds.zMin), this.bounds.zMax);
+      } else {
+        // PUDDING-FORK[F021] 鼠标的弹簧偏移也不能把它推出画布左边界。
+        _0x100dc0.position.x = Math.max(-1.2, _0x100dc0.position.x);
+      }
       const _0x3d510b = _0x4c33fa.left || _0x4c33fa.right || _0x4c33fa.other;
       this.pressed += ((_0x3d510b ? 1 : 0) - this.pressed) * K.approach(30, _0x375c91);
       for (const _0x29fcf6 of ["left", "right", "other"]) {
