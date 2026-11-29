@@ -141,6 +141,8 @@ struct Settings {
     soft_points: bool,
     mouse_cable: bool,
     keyboard_color: String,
+    /// Key layout: 64 (current), 87, 96 or 108 keys.
+    keyboard_layout: String,
     /// How see-through the whole picture is, 1 solid.
     opacity: f64,
     /// Fade the whole picture to `hover_opacity` while the pointer is over the cat.
@@ -178,6 +180,7 @@ impl Host {
         };
         let number = |key: &str| self.store.get(key).and_then(Value::as_f64).filter(|v| v.is_finite());
         let coat = text("coat", "black");
+        let keyboard_layout = text("keyboardLayout", "64");
         let pattern = self
             .store
             .get(&format!("pattern.{coat}"))
@@ -197,6 +200,12 @@ impl Host {
             soft_points: self.store.get("softPoints") != Some(&Value::Bool(false)),
             mouse_cable: self.store.get("mouseCable") != Some(&Value::Bool(false)),
             keyboard_color: text("keyboardColor", "cream"),
+            keyboard_layout: match keyboard_layout.as_str() {
+                "87" => "87".to_string(),
+                "96" => "96".to_string(),
+                "108" => "108".to_string(),
+                _ => "64".to_string(),
+            },
             opacity: number("opacity").filter(|v| (0.3..=1.0).contains(v)).unwrap_or(1.0),
             hover_fade: self.store.get("hoverFade") == Some(&Value::Bool(true)),
             hover_opacity: number("hoverOpacity").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.55),
@@ -324,6 +333,7 @@ fn options(app: &AppHandle, _label: &str) -> Value {
         "cable": s.mouse_cable,
         "board": if custom_board.is_some() { "custom" } else { s.keyboard_color.as_str() },
         "boardCustom": custom_board,
+        "keyboardLayout": s.keyboard_layout,
         "opacity": s.opacity,
         "hoverFade": s.hover_fade,
         "hoverOpacity": s.hover_opacity,
@@ -1363,6 +1373,7 @@ fn settings_values(app: &AppHandle) -> Value {
         "softPoints": s.soft_points,
         "mouseCable": s.mouse_cable,
         "keyboardColor": s.keyboard_color,
+        "keyboardLayout": s.keyboard_layout,
         "opacity": s.opacity,
         "hoverFade": s.hover_fade,
         "hoverOpacity": s.hover_opacity,

@@ -54,6 +54,7 @@
 | F014 | 修复 | 多字符键帽提示按实际文字宽度生成画布，并在屏幕左右边缘自动内收 | KeyCat `v1.3.2` 固定 256px 多字符画布且不做边缘钳制 | `web/core.js` 的 `K.labelTexture`、`web/behavior.js` 的键帽提示更新循环 | 生效中 | 解决 Esc / 右侧键提示过宽、靠边被截断的问题；单字符键保持原尺寸 |
 | F015 | 新增 | 悬停淡出：指针在猫身上时按帧平滑降低整个画布透明度，移开平滑恢复；可设置悬停透明度和淡出时长 | Pudding 本地需求 issue #17 | `win/src/main.rs` 的 `Settings` / `options` / `settings_values`、`web/settings.html`、`web/cat.js`、`web/behavior.js` | 生效中 | 默认关闭；使用 `hoverFade` / `hoverOpacity` / `fadeMs` 三个设置键；悬停透明度是相对基础透明度的比例（0–100%），关闭开关时两个子项隐藏 |
 | F016 | 新增 | 鼠标穿透下按住 Alt 达到设定时长后临时接管点击，松开立即恢复；拖动中松开不打断本次拖拽 | Pudding 本地需求 issue #18 | `win/src/main.rs` 的 `Settings` / `Host` / `on_input` / `update_alt_bypass` / `update_click_targets` / `build_menu`、`web/settings.html` | 生效中 | 设置键 `altBypass`（默认关闭）、`altHoldMs`（默认 3000ms）；Alt+F4 / Alt+Tab 等组合键不触发，丢失 key-up 时 500ms 兜底恢复 |
+| F017 | 新增 | 键盘布局切换：内置 64 / 87 / 96 / 108 四种配列，外壳、键帽造型和配色保持现有 Pudding 外观，键距按布局自适应 | Pudding 本地需求（参考 qianyiai/KuroCat 的键盘类型切换） | `web/keyboardLayouts.js`、`web/keyboard.js`、`web/behavior.js`、`web/settings.html`、`win/src/main.rs`、`mac/App.swift`、`mac/AppMenu.swift`、`linux/src/main.js` | 生效中 | 设置键 `keyboardLayout`，默认 `64`；固定 2.41×0.91×0.12 外壳，按 `unit` 自动缩放键距；三端菜单与设置页同名 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 

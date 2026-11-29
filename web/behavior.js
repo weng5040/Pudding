@@ -2207,6 +2207,9 @@
     },
     options(_0x3cc9fa) {
       Object.assign(_0x2a97ed, _0x3cc9fa);
+      if (_0x3cc9fa.keyboardLayout && _0x2460b2.setLayout) {
+        _0x2460b2.setLayout(String(_0x3cc9fa.keyboardLayout));
+      }
       if (_0x3cc9fa.tune) {
         for (const _0x453f18 of TUNING_SCHEMA) {
           for (const _0x278914 of _0x453f18.items) {

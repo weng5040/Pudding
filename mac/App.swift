@@ -93,6 +93,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         get { defaults.string(forKey: "keyboardColor") ?? "cream" }
         set { defaults.set(newValue, forKey: "keyboardColor") }
     }
+    /// Key layout: 64 (current), 87, 96 or 108 keys.
+    var keyboardLayout: String {
+        get {
+            let value = defaults.string(forKey: "keyboardLayout") ?? "64"
+            return ["87", "96", "108"].contains(value) ? value : "64"
+        }
+        set { defaults.set(newValue, forKey: "keyboardLayout") }
+    }
     /// How see-through the whole picture is, 1 solid.
     var opacity: Double {
         get { defaults.object(forKey: "opacity") as? Double ?? 1 }
@@ -239,7 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let role = secondCat && pairMode == "split" ? (cat.isMain ? "keys" : "mouse") : "both"
         return ["style": style, "coat": cat.isMain ? coat : coat2, "pattern": cat.isMain ? pattern : "auto",
                 "eye": eyeColor, "shine": eyeShine, "blush": blush, "whiskers": whiskers, "collar": collar,
-                "softPoints": softPoints, "gloves": gloves, "cable": mouseCable, "board": keyboardColor, "opacity": opacity,
+                "softPoints": softPoints, "gloves": gloves, "cable": mouseCable, "board": keyboardColor, "keyboardLayout": keyboardLayout, "opacity": opacity,
                 "privacy": privacy, "sleepAfter": sleepAfter > 0 ? sleepAfter : 1e9, "tune": tune,
                 "sound": sound, "festival": festival, "cup": cup, "pomodoro": cat.isMain && pomodoro,
                 "role": role, "persist": cat.isMain]

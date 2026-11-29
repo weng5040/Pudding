@@ -434,6 +434,8 @@ function preview() {
   let c = card(p, '键盘');
   swatches(row(c, '键盘颜色'), boardList, () => v().keyboardColor, board => set('keyboardColor', board),
     { label: '定制', run: () => send({ run: 'customBoard' }) });
+  seg(row(c, '键盘布局', { hint: '切换 64 / 87 / 96 / 108 键配列，键帽和外壳保持现在的样子。' }),
+    [['64', '64'], ['87', '87'], ['96', '96'], ['108', '108']], () => v().keyboardLayout || '64', x => set('keyboardLayout', x), 4);
   toggle(row(c, '隐私模式', { hint: '键盘上不显示键名，录屏或共享屏幕时别人看不出你按了什么。Pudding 本来就不记录你按了哪些键。' }),
     ...flag('privacy'));
 
