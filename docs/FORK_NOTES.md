@@ -60,6 +60,7 @@
 | F020 | 新增 | 猫咪白边与键盘白边宽度可调：`outline` 0–2、`boardOutline` 0–3，0 = 完全不绘制描边壳 | Pudding 本地需求 issue #23 | `web/cat.js`、`web/keyboard.js`、`web/behavior.js`、`web/settings.html`、`win/src/main.rs`、`mac/App.swift`、`linux/src/main.js`、`win/src/store.rs` | 生效中 | `outline` 默认 1（100%），`boardOutline` 默认 1（100%）；0 时隐藏全部描边壳，避免只调透明留下灰边；设置页以百分比滑杆呈现 |
 | F021 | 新增 | 手臂/爪子灰边独立于猫咪白边：`armOutline` 0–2，0 = 完全不绘制手臂与前爪灰色描边 | Pudding 本地需求 m08701 | `web/cat.js`、`web/settings.html`、`win/src/main.rs`、`win/src/store.rs`、`mac/App.swift`、`linux/src/main.js` | 生效中 | 猫咪白边仍控制身体/头部/耳朵/尾巴的白色描边；手臂与前爪的灰色 rim 单独受 `armOutline` 控制 |
 | F022 | 改造 | 猫咪固定在画布水平中轴，镜头以小猫身体中轴为基准，尾巴不参与居中计算 | Pudding 本地需求 m09013 | `web/cat.js`、`web/core.js`、`web/keyboard.js` | 生效中 | `K.cat.home.x = 0`；镜头目标 x = 0.18；键盘初始位置与 `setBoardShift` 的 fallback 同步为 0 |
+| F023 | 新增 | 鼠标固定活动区域：`mouseCat=true` 时鼠标在键盘左侧固定矩形内移动，鼠标区域与键盘之间保留间距；“鼠标区域 + 间距 + 键盘”整体中轴对齐猫咪 | Pudding 本地需求 m09013 | `web/keyboard.js`、`web/behavior.js`、`web/settings.html` | 生效中 | `mouseCat=false` 时只保留键盘并单独居中；鼠标区域宽度 0.56、间距 0.08，鼠标偏移在 bounds 内裁切 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 

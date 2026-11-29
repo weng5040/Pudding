@@ -2236,7 +2236,7 @@
       }
       // PUDDING-FORK[F019] 键盘跟随两脚中点；关掉猫抓鼠标时清空鼠标交互状态。
       if (_0x2460b2.setBoardShift) {
-        _0x2460b2.setBoardShift(_0x2a97ed.boardShift);
+        _0x2460b2.setBoardShift(_0x2a97ed.boardShift, _0x2a97ed.mouseCat !== false);
       }
       if (_0x2460b2.setOutline) {
         _0x2460b2.setOutline(_0x2a97ed.boardOutline);
