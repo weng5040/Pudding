@@ -2067,6 +2067,8 @@
     }
   }
   let _0x4bb087 = _0x3f0a78();
+  // PUDDING-FORK[F030] Aggregate frame pacing for the diagnostic log; never IPC per frame.
+  const _0x4f8e21 = { at: _0x4bb087, frames: 0, samples: [] };
   function _0x2288ec() {
     _0x55cf5c.ticks = (_0x55cf5c.ticks || 0) + 1;
     if (_0x449479 !== null) {
@@ -2075,12 +2077,14 @@
     }
     const _0x1e44ca = _0x3f0a78();
     const _0x35e425 = _0x1e44ca < _0x55cf5c.busyUntil || _0x55cf5c.rec;
+    let _0x48e4cb = "rAF";
     // PUDDING-FORK[F027] KuroCat-style idle pacing: rAF only while busy; awake idle 55 ms,
     // deep sleep 85 ms. Deep sleep also asks the host to trim WebView2's working set.
     if (_0x35e425) {
       requestAnimationFrame(_0x2288ec);
     } else {
       const _0x2c3a7b = _0x55cf5c.asleep && _0x55cf5c.sleep > 0.96;
+      _0x48e4cb = _0x2c3a7b ? "setTimeout/deepSleep" : "setTimeout/idle";
       if (_0x2c3a7b && _0x1e44ca - _0x55cf5c.trimAt > 30) {
         _0x55cf5c.trimAt = _0x1e44ca;
         try {
@@ -2091,9 +2095,39 @@
     }
     const _0x14dae4 = Math.min(0.1, _0x1e44ca - _0x4bb087);
     _0x4bb087 = _0x1e44ca;
+    _0x4f8e21.frames += 1;
+    _0x4f8e21.samples.push(_0x14dae4 * 1000);
+    if (_0x4f8e21.samples.length > 600) _0x4f8e21.samples.shift();
     _0x67fadd(_0x1e44ca, _0x14dae4);
     _0x4bb248.setHover(!!_0x55cf5c.hit && _0x55cf5c.hit !== "none", _0x14dae4);
     _0x32256d.render(_0xb35ef1, _0xae7062);
+    if (_0x1e44ca - _0x4f8e21.at > 10) {
+      const _0x38a3c0 = _0x4f8e21.samples.slice().sort((a, b) => a - b);
+      const _0x5e65b9 = _0x38a3c0.length ? _0x38a3c0[Math.floor(_0x38a3c0.length * 0.95)] : 0;
+      const _0x2e79aa = _0x32256d.info && _0x32256d.info.render ? {
+        calls: _0x32256d.info.render.calls,
+        triangles: _0x32256d.info.render.triangles,
+        points: _0x32256d.info.render.points,
+        lines: _0x32256d.info.render.lines
+      } : null;
+      window.PuddingLog?.metric("frame_summary", {
+        elapsedSec: +( _0x1e44ca - _0x4f8e21.at).toFixed(2),
+        frames: _0x4f8e21.frames,
+        fps: +(_0x4f8e21.frames / (_0x1e44ca - _0x4f8e21.at)).toFixed(2),
+        frameP95Ms: +_0x5e65b9.toFixed(2),
+        scheduler: _0x48e4cb,
+        asleep: !!_0x55cf5c.asleep,
+        sleep: +(_0x55cf5c.sleep || 0).toFixed(3),
+        pose: _0x55cf5c.sleepPose || null,
+        hit: _0x55cf5c.hit || "none",
+        ticks: _0x55cf5c.ticks || 0,
+        logStats: window.PuddingLog?.stats?.() || null,
+        renderer: _0x2e79aa
+      });
+      _0x4f8e21.at = _0x1e44ca;
+      _0x4f8e21.frames = 0;
+      _0x4f8e21.samples = [];
+    }
     if (_0x55cf5c.rec) {
       _0x2b6818(_0x1e44ca);
     }

@@ -93,21 +93,21 @@
 - `manifest.json`：版本、PID、启动时间、模式、OS/CPU 架构。
 - `app.jsonl`：`setup`、`legacy`、`started`。
 - `window.jsonl`：`panel_created`、`page_ready`。
-- `crash.jsonl` 文件预留。
+- `crash.jsonl`：M3 写入前端错误、未处理 Promise、WebGL context lost。
 - 旧 `log()` 仍写 `log.txt`，并镜像为 `app.jsonl` 的 `legacy` 事件。
 
 ### M2 logging-perf
 
-- Job Object 内 WebView2 子进程：PID、角色、Working Set、Private Bytes、CPU 时间差、线程数、句柄数。
-- `sleep`、`phase`、调度方式（rAF / setTimeout）、estimated fps、frame p95、长任务数。
-- `trim_idle_memory` 调用时间、trim 到的 PID 数量、返回码。
-- 日志自监控：`queue_depth`、`dropped_events`、`flush_ms`、`write_bytes`、`write_errors`。
+- 已实现：Job Object 内 WebView2 子进程 PID、角色、Working Set、Private Bytes、单核 CPU 百分比、句柄数；标准 30 秒、诊断 5 秒采样。
+- 已实现：`sleep`、调度方式（rAF / setTimeout）、fps、frame p95、long task 数与 renderer.info 每 10 秒聚合。
+- 已实现：`trim_idle_memory` 实际回收到的进程数。
+- 规划后续：线程数、返回码逐 PID 明细、日志自监控（`queue_depth`、`dropped_events`、`flush_ms`、`write_bytes`、`write_errors`）。
 
 ### M3 logging-web
 
-- `window.onerror`、`unhandledrejection`、`webglcontextlost`。
-- 前端每 1 秒聚合一次：帧数、平均帧时间、p95、长任务数、输入计数、`hit`、`sleep`。
-- 批量走 `log_frontend(events)` IPC，禁止每帧 `postMessage`。
+- 已实现：`window.onerror`、`unhandledrejection`、`webglcontextlost`、`console.error`、页面可见性与 PerformanceObserver long task。
+- 已实现：主面板每 10 秒聚合帧数、fps、p95、长任务数、hit、sleep、pose、renderer.info。
+- 批量走 `log_frontend(events)` IPC，前端队列上限 32 条 / 2 秒批量发送，禁止每帧 `postMessage`。
 
 ### M4 logging-ui
 
