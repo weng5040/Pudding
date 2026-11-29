@@ -461,9 +461,9 @@ function preview() {
   slider(row(c, '透明度', { hint: '越低越透，能看到猫后面的东西。' }), { min: 30, max: 100, step: 5, def: 100, reset: () => set('opacity', 1) },
     () => Math.round((v().opacity ?? 1) * 100), x => x === 100 ? '不透明' : `${x}%`, x => set('opacity', x / 100));
   toggle(row(c, '悬停淡出', { hint: '鼠标移到猫身上时整只猫平滑变淡，移开再淡回来。' }), ...flag('hoverFade'));
-  slider(row(c, '悬停透明度', { hint: '悬停时降到的不透明度。' }), { min: 30, max: 100, step: 5, def: 55, reset: () => set('hoverOpacity', 0.55) },
+  slider(row(c, '悬停透明度', { hint: '悬停时相对上方透明度的比例。', when: () => v().hoverFade }), { min: 0, max: 100, step: 5, def: 55, reset: () => set('hoverOpacity', 0.55) },
     () => Math.round((v().hoverOpacity ?? 0.55) * 100), x => `${x}%`, x => set('hoverOpacity', x / 100));
-  slider(row(c, '淡出时长', { hint: '淡入淡出的时间。' }), { min: 100, max: 800, step: 50, def: 300, reset: () => set('fadeMs', 300) },
+  slider(row(c, '淡出时长', { hint: '淡入淡出的时间。', when: () => v().hoverFade }), { min: 100, max: 800, step: 50, def: 300, reset: () => set('fadeMs', 300) },
     () => Math.round(v().fadeMs ?? 300), x => `${x} ms`, x => set('fadeMs', x));
   stateButton(row(c, '位置'), () => ['回到右下角'], () => send({ run: 'home' }));
   // Clicks then never reach the cat, so the hint says how to get back here on this app.

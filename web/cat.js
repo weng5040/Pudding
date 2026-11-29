@@ -69,10 +69,10 @@
     const _0x35c4e7 = Number(_0x22d4e5.hoverOpacity);
     const _0x4b7c90 = Number(_0x22d4e5.fadeMs);
     _0x6f2d1a.base = K.clamp(Number.isFinite(_0x2d8f1c) ? _0x2d8f1c : 1, 0.3, 1);
-    _0x6f2d1a.hoverOpacity = K.clamp(Number.isFinite(_0x35c4e7) ? _0x35c4e7 : 0.55, 0.3, 1);
+    _0x6f2d1a.hoverOpacity = K.clamp(Number.isFinite(_0x35c4e7) ? _0x35c4e7 : 0.55, 0, 1);
     _0x6f2d1a.fadeMs = K.clamp(Number.isFinite(_0x4b7c90) ? _0x4b7c90 : 300, 100, 2000);
     _0x6f2d1a.enabled = !!_0x22d4e5.hoverFade;
-    _0x6f2d1a.target = _0x6f2d1a.hovering && _0x6f2d1a.enabled ? Math.min(_0x6f2d1a.base, _0x6f2d1a.hoverOpacity) : _0x6f2d1a.base;
+    _0x6f2d1a.target = _0x6f2d1a.hovering && _0x6f2d1a.enabled ? _0x6f2d1a.base * _0x6f2d1a.hoverOpacity : _0x6f2d1a.base;
     if (!_0x6f2d1a.hovering) {
       _0x6f2d1a.shown = _0x6f2d1a.base;
     }
@@ -80,7 +80,7 @@
   }
   function _0x2e5b83(_0x1a6d3d, _0x4c62f7) {
     _0x6f2d1a.hovering = !!_0x1a6d3d;
-    _0x6f2d1a.target = _0x6f2d1a.hovering && _0x6f2d1a.enabled ? Math.min(_0x6f2d1a.base, _0x6f2d1a.hoverOpacity) : _0x6f2d1a.base;
+    _0x6f2d1a.target = _0x6f2d1a.hovering && _0x6f2d1a.enabled ? _0x6f2d1a.base * _0x6f2d1a.hoverOpacity : _0x6f2d1a.base;
     const _0x1f7bc0 = Math.min(1, Math.max(0, _0x4c62f7 / (_0x6f2d1a.fadeMs / 1000)));
     _0x6f2d1a.shown += (_0x6f2d1a.target - _0x6f2d1a.shown) * _0x1f7bc0;
     if (Math.abs(_0x6f2d1a.target - _0x6f2d1a.shown) < 0.001) {
