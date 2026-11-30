@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.0.7-beta.2] - 2026-11-30
+
 ### Added
 
 - 本地诊断日志 M1（logging-core）：可选 `off` / `standard` / `diagnostic` 三档；按会话写入 `%APPDATA%\com.weng5040.pudding\logs\session-*\`，包含 `manifest.json` 和分类 JSONL；后台有界队列批量落盘，单文件 4 MB 轮换；默认关闭，旧 `log.txt` 继续保留。
@@ -16,7 +18,6 @@
 ### Changed
 
 - 轻量化：精简 WebView2 后台参数并限制 V8 堆为 48 MB；WebView2 启用官方低内存目标级别；WebGL 关闭 stencil、使用低功耗 GPU 偏好并把像素比上限降到 1.5。
-- 深度睡眠低功耗：空闲时改用 55 ms 定时器（约 18 fps），深睡时改用 85 ms（约 12 fps），不再保持 60 Hz rAF 唤醒；深睡时调用 `trim_idle_memory` 回收 WebView2 子进程工作集（30 秒节流）。
 - 分档帧率：有真实输入时跟随显示器刷新率且不设上限，空闲固定 60 fps，深睡固定 40 fps；定时器改用自校正截止时间，单帧超时不会把平均帧率拖低。busy 判定改为「1.5 秒内有真实输入」，避免空闲小动作把 `busyUntil` 一直续期导致高刷新率屏幕空转。
 
 ### Fixed
@@ -165,7 +166,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.1...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.2...HEAD
+[0.0.7-beta.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.2
 [0.0.7-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.1
 [0.0.6+test.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6+test.1
 [0.0.6]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6
