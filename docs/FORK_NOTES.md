@@ -70,6 +70,7 @@
 | F030 | 新增 | 本地诊断日志 M3：前端错误、未处理 Promise、console.error、WebGL context lost、long task、可见性与帧/睡眠/调度指标批量上报 `web.jsonl` / `crash.jsonl` / `perf.jsonl` | Pudding 本地诊断需求 m10099 | `web/logging.js`、`web/behavior.js`、`win/src/logging.rs`、四个 HTML | 生效中 | 前端队列上限 32/2 秒批量发送；日志关闭时后端直接丢弃，不改变页面行为 |
 | F031 | 新增 | 本地诊断日志 M4：设置页系统页新增诊断日志卡，支持 `off` / `standard` / `diagnostic` 模式写入、状态显示、打开日志目录和导出 `export.zip` | Pudding 本地诊断需求 m10099 | `web/settings.html`、`win/src/logging.rs`、`win/src/main.rs`、`docs/LOGGING_DESIGN.md`、`CHANGELOG.md` | 生效中 | 模式切换下次启动生效；诊断模式 10 分钟自动停止待后续实现 |
 | F032 | 修复 | 睡眠动画（躺下、Z 气泡）不再通过 `busyUntil` 阻止深睡调度；`asleep && sleep > 0.96` 且无场景/录制时直接进入 `setTimeout/deepSleep` 并触发工作集回收 | Pudding 日志实测 m10711 | `web/behavior.js` 的 `_0x2288ec` 调度分支 | 生效中 | 原逻辑每帧续期 `busyUntil`，导致永远保持 rAF；真实输入会清除 `asleep`，场景和 GIF 录制仍强制 rAF |
+| F033 | 新增 | 分档帧率策略：真实输入 1.5 秒内跟随显示器刷新率不设上限，空闲固定 60 fps，深睡固定 30 fps；定时器用自校正 deadline，单帧超时不会把平均帧率拉低 | Pudding 观感反馈 m11099 | `web/behavior.js` 的 `_0x2288ec` 调度分支 | 生效中 | busy 判定从 `busyUntil` 改为 `lastInput`，否则空闲小动作会持续续期 `busyUntil`，144Hz 屏上空闲会跑满 144 fps；GIF 录制仍走 rAF |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 
