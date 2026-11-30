@@ -114,8 +114,8 @@ function printUsage() {
     '  node tools/fork-sync/compare.mjs --baseline <dir|manifest.json> --current <dir> [--pudding <repo>] [--label <name>] [--out <report.md>]',
     '',
     'Examples:',
-    '  node tools/fork-sync/compare.mjs --snapshot D:\\KeyCat\\v1.3.2 --out docs/fork-reports/keycat-v1.3.2.json',
-    '  node tools/fork-sync/compare.mjs --baseline docs/fork-reports/keycat-v1.3.2.json --current D:\\KeyCat\\v1.4.0 --pudding . --out docs/fork-reports/keycat-v1.4.0.md'
+    '  node tools/fork-sync/compare.mjs --snapshot D:\\KeyCat\\v1.3.2\\web-readable --out docs/fork-reports/keycat-v1.3.2-web.json',
+    '  node tools/fork-sync/compare.mjs --baseline docs/fork-reports/keycat-v1.3.2-web.json --current D:\\KeyCat\\v1.4.0\\web-readable --pudding . --out docs/fork-reports/keycat-v1.4.0.md'
   ].join('\n'));
 }
 
