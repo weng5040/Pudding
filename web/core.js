@@ -179,6 +179,71 @@ const K = {};
   renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
   renderer.setClearColor(0, 0);   // 透明清屏（不填黑）
   document.body.appendChild(renderer.domElement);
+
+  // -------------------------------------------------------------------------
+  // 渲染后端信息（诊断用）
+  // -------------------------------------------------------------------------
+  // PUDDING-FORK[F035] 记录 WebGL 实际选中的适配器，用来判断 Chromium 有没有在
+  // 运行中途把 GPU 加速降级成软件光栅。
+  //
+  // 背景：日志里出现过渲染进程 CPU 从 ~25% 阶跃到 250–350% 的现象，而 GPU 进程
+  // 同期 CPU 归零、drawcall 与三角形数量完全不变。这正是「GPU 进程不干活了，
+  // 光栅改由渲染进程的 raster 线程用 CPU 做」的特征。但要坐实这一点，必须直接
+  // 读到适配器名字，光看 CPU 分布只能算旁证。
+  //
+  // UNMASKED_RENDERER_WEBGL 在 Chromium 里不需要用户授权即可读取。正常应当出现
+  // 显卡型号，例如 "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti ...)"；一旦降级
+  // 会变成 "ANGLE (Microsoft, Microsoft Basic Render Driver ...)" 或 SwiftShader。
+  //
+  // 适配器名在降级后可能变化，所以这里不缓存结果，每次上报都重新读一遍。
+  const gpu = (() => {
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    // 上下文丢失后 getParameter 会返回 null 并刷警告，全部兜住。
+    const param = (p) => {
+      try {
+        return gl.getParameter(p);
+      } catch (_) {
+        return null;
+      }
+    };
+    const unmasked = (key) => (dbg ? param(dbg[key]) : null);
+    // 上下文丢失次数：>0 说明驱动重置过，通常紧接着就是降级。
+    let lostCount = 0;
+    renderer.domElement.addEventListener('webglcontextlost', () => {
+      lostCount += 1;
+    });
+    const now = () => {
+      const attrs = (() => {
+        try {
+          return gl.getContextAttributes() || {};
+        } catch (_) {
+          return {};
+        }
+      })();
+      return {
+        vendor: unmasked('UNMASKED_VENDOR_WEBGL') || param(gl.VENDOR),
+        renderer: unmasked('UNMASKED_RENDERER_WEBGL') || param(gl.RENDERER),
+        version: param(gl.VERSION),
+        lostCount,
+        contextLost: (() => {
+          try {
+            return gl.isContextLost();
+          } catch (_) {
+            return null;
+          }
+        })(),
+        antialias: !!attrs.antialias,
+        powerPreference: attrs.powerPreference || null,
+        depth: !!attrs.depth,
+        stencil: !!attrs.stencil
+      };
+    };
+    return {
+      now,
+      initial: now()
+    };
+  })();
   // ?bg= 给页面背景上色。默认透明，让猫直接浮在桌面上。
   if (params.get('bg')) {
     document.body.style.background = '#' + params.get('bg');
@@ -238,6 +303,8 @@ const K = {};
 
   Object.assign(K, {
     renderer,
+    // PUDDING-FORK[F035] 渲染后端快照，供 frame_summary 上报（见 behavior.js）。
+    gpu,
     scene,
     camera,
     FRAME,
