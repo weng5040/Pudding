@@ -2571,7 +2571,9 @@
   let prevAt = lastAt;
   // PUDDING-FORK[F030] Aggregate frame pacing for the diagnostic log; never IPC per frame.
   // stat：帧率统计累加器（每 10 秒上报一次，见 loop 尾部）。
-  const stat = { at: lastAt, frames: 0, samples: [] };
+  // PUDDING-FORK[F036] work 记录每帧三段耗时（update / setHover / render），
+  // 用来回答「帧率没变但进程 CPU 涨了 9 倍」到底是 JS 变贵还是渲染后端变贵。
+  const stat = { at: lastAt, frames: 0, samples: [], work: [] };
 // loop()：渲染主循环。三条调度路径——
 //   rAF        最近有真实输入或正在录制 → 跟随显示器刷新率（不设上限）
 //   setTimeout/idle      空闲 → 60fps
@@ -2626,16 +2628,29 @@
     stat.frames += 1;
     stat.samples.push(dt * 1000);
     if (stat.samples.length > 600) stat.samples.shift();
-    // 推进逻辑 → 推进悬停淡出 → 渲染。
+    // 推进逻辑 → 推进悬停淡出 → 渲染。三段各自计时（PUDDING-FORK[F036]）。
+    const w0 = performance.now();
     update(t, dt);
+    const w1 = performance.now();
     // S.hit 由 hitTest 维护（见 loop 尾部），这里只用来决定是否淡出。
     cat.setHover(!!S.hit && S.hit !== 'none', dt);
+    const w2 = performance.now();
     renderer.render(scene, camera);
+    const w3 = performance.now();
+    stat.work.push([w1 - w0, w2 - w1, w3 - w2]);
+    if (stat.work.length > 600) stat.work.shift();
 // 每 10 秒上报一次帧率摘要给前端诊断日志（PUDDING-FORK[F030]）。
     // 注意：这里是聚合上报，绝不逐帧 IPC。
     if (t - stat.at > 10) {
       const sorted = stat.samples.slice().sort((a, b) => a - b);
       const p95 = sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : 0;
+      // PUDDING-FORK[F036] 三段耗时的 p50/p95；没有样本时给 0。
+      const workColumn = (index) => {
+        const list = stat.work.map((row) => row[index]).sort((a, b) => a - b);
+        if (!list.length) return { p50: 0, p95: 0 };
+        const at = (ratio) => list[Math.min(list.length - 1, Math.floor(list.length * ratio))];
+        return { p50: +at(0.5).toFixed(2), p95: +at(0.95).toFixed(2) };
+      };
       const renderInfo = renderer.info && renderer.info.render ? {
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
@@ -2660,6 +2675,13 @@
         ticks: S.ticks || 0,
         logStats: window.PuddingLog?.stats?.() || null,
         renderer: renderInfo,
+        // PUDDING-FORK[F036] 每帧三段耗时，与 Rust 侧 renderer_probe 的 Performance 计数对照：
+        // 若这里平移而进程 CPU 暴涨，说明时间花在 JS 之外（合成/光栅线程）。
+        workMs: {
+          update: workColumn(0),
+          hover: workColumn(1),
+          render: workColumn(2)
+        },
         // PUDDING-FORK[F035] GPU 降级排查用：适配器名 + 上下文状态 + 窗口可见性。
         // Chromium 在窗口不可见时会停掉 GPU 合成，只看 CPU 分布分不清是「降级」还是
         // 「窗口被隐藏」，所以把 visibilityState/hidden 一起记下来做对照。
@@ -2682,6 +2704,7 @@
       stat.at = t;
       stat.frames = 0;
       stat.samples = [];
+      stat.work = [];
     }
     // 录制中：每帧尝试抓一帧（capture 内部按 REC_FPS 节流）。
     if (S.rec) {

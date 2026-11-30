@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- 诊断日志新增渲染探针 `renderer_probe`：面板每 60 秒通过 DevTools `Performance.getMetrics` 采集 36 项渲染计数（`ScriptDuration` / `TaskDuration` / `LayoutDuration` / `RecalcStyleDuration` / `V8CompileDuration` / `ProcessTime` / `ThreadTime` / `JSHeapUsedSize` 等），并附带 `Runtime.getHeapUsage` 与 `Memory.getDOMCounters`。累计值原样记录，读日志时算差分即可区分「JS 主线程变贵」与「合成 / 光栅线程变贵」（台账 F036）。
+- `frame_summary` 新增 `workMs`：每帧 `update` / `hover` / `render` 三段耗时的 p50 与 p95，用来和进程 CPU 对照，判断单帧成本到底花在哪一段。
+- 启动后记录一条 `system_info_unavailable`：`SystemInfo.getInfo` 属于浏览器级 DevTools 域，WebView2 只暴露页面 target，该调用会返回 `参数错误 (0x80070057)`；记下这条是为了说明「GPU 特性状态」这一路数据在本宿主上取不到，不是漏采。
+
 ## [0.0.7-beta.4] - 2026-11-30
 
 ### Added
