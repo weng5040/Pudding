@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.0.7-beta.5] - 2026-12-01
+
 ### Added
 
 - 诊断日志新增渲染探针 `renderer_probe`：面板每 60 秒通过 DevTools `Performance.getMetrics` 采集 36 项渲染计数（`ScriptDuration` / `TaskDuration` / `LayoutDuration` / `RecalcStyleDuration` / `V8CompileDuration` / `ProcessTime` / `ThreadTime` / `JSHeapUsedSize` 等），并附带 `Runtime.getHeapUsage` 与 `Memory.getDOMCounters`。累计值原样记录，读日志时算差分即可区分「JS 主线程变贵」与「合成 / 光栅线程变贵」（台账 F036）。
@@ -187,7 +189,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.4...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.5...HEAD
+[0.0.7-beta.5]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.5
 [0.0.7-beta.4]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.4
 [0.0.7-beta.3]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.3
 [0.0.7-beta.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.2
