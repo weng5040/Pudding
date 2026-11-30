@@ -2067,6 +2067,9 @@
     }
   }
   let _0x4bb087 = _0x3f0a78();
+  // PUDDING-FORK[F033] Timestamp of the last rendered frame; idle/deep-sleep pacing measures
+  // against it so the target interval stays honest even when a frame runs long.
+  let _0x6a1c3f = _0x4bb087;
   // PUDDING-FORK[F030] Aggregate frame pacing for the diagnostic log; never IPC per frame.
   const _0x4f8e21 = { at: _0x4bb087, frames: 0, samples: [] };
   function _0x2288ec() {
@@ -2080,13 +2083,20 @@
     // frame; they must not keep the renderer awake forever. Real input clears asleep, while
     // scenes and GIF recording still force rAF.
     const _0x2c3a7b = _0x55cf5c.asleep && _0x55cf5c.sleep > 0.96 && !_0x55cf5c.scene && !_0x55cf5c.rec;
-    const _0x35e425 = (!_0x2c3a7b && _0x1e44ca < _0x55cf5c.busyUntil) || _0x55cf5c.rec;
+    // PUDDING-FORK[F033] Only recent real input (or GIF recording) earns an uncapped rAF loop;
+    // idle animations still get frames but paced at 60 fps, and deep sleep at 30 fps. Using
+    // busyUntil here would keep a 144 Hz panel at 144 fps, because idle animations extend it.
+    const _0x1b7a4e = _0x1e44ca - _0x55cf5c.lastInput < 1.5;
+    const _0x35e425 = !_0x2c3a7b && (_0x1b7a4e || _0x55cf5c.rec);
     let _0x48e4cb = "rAF";
-    // PUDDING-FORK[F027] KuroCat-style idle pacing: rAF only while busy; awake idle 55 ms,
-    // deep sleep 85 ms. Deep sleep also asks the host to trim WebView2's working set.
+    // PUDDING-FORK[F033] Frame pacing: busy follows the display refresh with no cap; awake idle
+    // targets 60 fps and deep sleep 30 fps. The timer deadline accumulates in fixed steps and is
+    // corrected against the current clock, so a long frame does not shift the average rate.
     if (_0x35e425) {
+      _0x6a1c3f = _0x1e44ca;
       requestAnimationFrame(_0x2288ec);
     } else {
+      const _0x4a1f2e = _0x2c3a7b ? 1 / 30 : 1 / 60;
       _0x48e4cb = _0x2c3a7b ? "setTimeout/deepSleep" : "setTimeout/idle";
       if (_0x2c3a7b && _0x1e44ca - _0x55cf5c.trimAt > 30) {
         _0x55cf5c.trimAt = _0x1e44ca;
@@ -2094,7 +2104,8 @@
           window.__TAURI_INTERNALS__?.invoke("trim_idle_memory").catch(() => {});
         } catch (_) {}
       }
-      setTimeout(_0x2288ec, _0x2c3a7b ? 85 : 55);
+      _0x6a1c3f = Math.max(_0x6a1c3f + _0x4a1f2e, _0x1e44ca);
+      setTimeout(_0x2288ec, Math.max(1, (_0x6a1c3f - _0x1e44ca) * 1000));
     }
     const _0x14dae4 = Math.min(0.1, _0x1e44ca - _0x4bb087);
     _0x4bb087 = _0x1e44ca;
