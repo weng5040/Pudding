@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.0.7-beta.3] - 2026-11-30
+
 ### Changed
 
 - `web/` 的混淆标识符整体还原为可读命名并补中文注释（PR #56，台账 F034）：`behavior.js`、`cat.js`、`keyboard.js`、`core.js`、`boards.js`、`custom.js`、`sound.js`、`gif.js`、`fur.js`、`tuning.js`、`life.js` 共 12 个文件；命名锚点为闭源前最后一个开源快照 `a9774b4`，除改名只补注释、统一引号和对象属性简写，运行行为不变。
@@ -172,7 +174,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.2...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.3...HEAD
+[0.0.7-beta.3]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.3
 [0.0.7-beta.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.2
 [0.0.7-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.1
 [0.0.6+test.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.6+test.1
