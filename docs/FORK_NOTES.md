@@ -74,6 +74,7 @@
 | F032 | 修复 | 睡眠动画（躺下、Z 气泡）不再通过 `busyUntil` 阻止深睡调度；`asleep && sleep > 0.96` 且无场景/录制时直接进入 `setTimeout/deepSleep` 并触发工作集回收 | Pudding 日志实测 m10711 | `web/behavior.js` 的 `loop` 调度分支 | 生效中 | 原逻辑每帧续期 `busyUntil`，导致永远保持 rAF；真实输入会清除 `asleep`，场景和 GIF 录制仍强制 rAF |
 | F033 | 新增 | 分档帧率策略：真实输入 1.5 秒内跟随显示器刷新率不设上限，空闲固定 60 fps，深睡固定 40 fps；定时器用自校正 deadline，单帧超时不会把平均帧率拉低 | Pudding 观感反馈 m11099 | `web/behavior.js` 的 `loop` 调度分支 | 生效中 | 判定依据从 `busyUntil` 改为 `lastInput`，否则空闲小动作会持续续期 `busyUntil`，144Hz 屏上空闲会跑满 144 fps；GIF 录制仍走 rAF。`loop()` 里的局部变量名为 `deepSleep`，与 `frame_summary.busy`（表示「走 rAF」）语义相反，勿混用 |
 | F034 | 改造 | 把 `web/` 的混淆标识符整体还原为可读命名并补中文注释，行为保持不变 | Pudding 本地可维护性需求 m11500（PR #56） | `web/*.js` 12 个文件、`docs/FORK_NOTES.md` | 生效中 | 命名锚点是闭源前最后一个开源快照 `a9774b4`（`bec5de6c40`）；导出名与内部函数名存在历史错位（如内部 `capOutside` 导出为 `setYawn`），不要「顺手修正」；`tools/fork-sync/compare.mjs` 的 `web-readable` 快照不受影响，因为它记录的是上游而非 Pudding |
+| F035 | 新增 | 诊断上报补渲染后端与窗口状态：`frame_summary` 增加 `gpu`（`UNMASKED_VENDOR_WEBGL` / `UNMASKED_RENDERER_WEBGL`、上下文丢失次数与状态、上下文属性）、`visibility`（`visibilityState` / `hidden` / `hasFocus`）、`viewport`（绘制缓冲尺寸、CSS 尺寸、DPR、`getPixelRatio()`），并把 `busy` 的同义字段补为 `rafLoop` | Pudding 日志实测 m12678：渲染进程 CPU 在启动约 11 分钟后从 ~25% 阶跃到 250–350%，同期 GPU 进程 CPU 归零、drawcall 与三角形不变，需区分「GPU 降级」与「窗口不可见」 | `web/core.js`（`K.gpu`）、`web/behavior.js`（`frame_summary`） | 生效中 | 适配器名在降级后可能变化，因此不缓存，每次上报重新读；`K` 是 `core.js` 顶层的 `const` 词法绑定，`window.K` 为 `undefined`，调试时直接写 `K` 而不是 `window.K`；`webglcontextlost` 只累加计数，不改变渲染行为 |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 

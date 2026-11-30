@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- 诊断日志补渲染后端与窗口状态：`frame_summary` 新增 `gpu`（WebGL 实际选中的适配器名、上下文丢失次数与状态、上下文属性）、`visibility`（`visibilityState` / `hidden` / `hasFocus`）与 `viewport`（绘制缓冲尺寸、CSS 尺寸、DPR、`getPixelRatio()`），用于区分「GPU 加速在运行中降级」与「窗口不可见导致 GPU 合成停止」（台账 F035）。
+- `frame_summary` 新增 `rafLoop` 字段，与 `busy` 同义；`busy` 保留以兼容已有日志解析。
+
 ## [0.0.7-beta.3] - 2026-11-30
 
 ### Changed

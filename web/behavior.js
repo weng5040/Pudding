@@ -49,6 +49,8 @@
     camera,
     scene,
     renderer,
+    // PUDDING-FORK[F035] 渲染后端探测（适配器名、上下文丢失次数），见 core.js。
+    gpu,
     keyboard,
     mouseProp,
     cat,
@@ -2646,7 +2648,10 @@
         fps: +(stat.frames / (t - stat.at)).toFixed(2),
         frameP95Ms: +p95.toFixed(2),
         scheduler: mode,
+        // busy 是历史字段名，语义其实是「本窗口走 rAF」；新字段 rafLoop 表达同一件事，
+        // deepSleep 与它互斥。读日志时别把 busy 当成「猫在忙」。
         busy: !!useRaf,
+        rafLoop: !!useRaf,
         deepSleep: deepSleep,
         asleep: !!S.asleep,
         sleep: +(S.sleep || 0).toFixed(3),
@@ -2654,7 +2659,25 @@
         hit: S.hit || 'none',
         ticks: S.ticks || 0,
         logStats: window.PuddingLog?.stats?.() || null,
-        renderer: renderInfo
+        renderer: renderInfo,
+        // PUDDING-FORK[F035] GPU 降级排查用：适配器名 + 上下文状态 + 窗口可见性。
+        // Chromium 在窗口不可见时会停掉 GPU 合成，只看 CPU 分布分不清是「降级」还是
+        // 「窗口被隐藏」，所以把 visibilityState/hidden 一起记下来做对照。
+        gpu: gpu ? gpu.now() : null,
+        visibility: {
+          state: document.visibilityState,
+          hidden: !!document.hidden,
+          hasFocus: !!document.hasFocus()
+        },
+        // 画布实际绘制缓冲尺寸与 DPR，用于核对像素比是否被降级。
+        viewport: {
+          w: renderer.domElement.width,
+          h: renderer.domElement.height,
+          cssW: renderer.domElement.clientWidth,
+          cssH: renderer.domElement.clientHeight,
+          dpr: +(window.devicePixelRatio || 1).toFixed(3),
+          pixelRatio: renderer.getPixelRatio()
+        }
       });
       stat.at = t;
       stat.frames = 0;
