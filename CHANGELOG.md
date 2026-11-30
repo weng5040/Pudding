@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.0.7-beta.4] - 2026-11-30
+
 ### Added
 
 - 诊断日志补渲染后端与窗口状态：`frame_summary` 新增 `gpu`（WebGL 实际选中的适配器名、上下文丢失次数与状态、上下文属性）、`visibility`（`visibilityState` / `hidden` / `hasFocus`）与 `viewport`（绘制缓冲尺寸、CSS 尺寸、DPR、`getPixelRatio()`），用于区分「GPU 加速在运行中降级」与「窗口不可见导致 GPU 合成停止」（台账 F035）。
@@ -179,7 +181,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.3...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.4...HEAD
+[0.0.7-beta.4]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.4
 [0.0.7-beta.3]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.3
 [0.0.7-beta.2]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.2
 [0.0.7-beta.1]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.1
