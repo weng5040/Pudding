@@ -76,6 +76,155 @@ fn apply_low_memory(window: &WebviewWindow) {
 #[cfg(not(windows))]
 fn apply_low_memory(_window: &WebviewWindow) {}
 
+/// PUDDING-FORK[F036] Generic page-level DevTools call. WebView2 exposes the *page* target only,
+/// so `SystemInfo.getInfo` (the chrome://gpu answer) is refused with "only supported on the
+/// browser target". What the page target does answer is the `Performance` domain, and its
+/// counters separate main-thread script work from compositor/raster work: if `ScriptDuration`
+/// stays flat while process CPU jumps, the time is spent outside JavaScript.
+#[cfg(windows)]
+fn cdp_call(app: &AppHandle, method: &str, parameters: &str) -> Result<Value, String> {
+    let window = app.get_webview_window(PANEL).ok_or("panel missing")?;
+    let (tx, rx) = mpsc::channel::<Result<String, String>>();
+    let method = method.to_string();
+    let parameters = parameters.to_string();
+    window
+        .with_webview(move |webview| {
+            use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+            use windows_core::HSTRING;
+            unsafe {
+                let Ok(core) = webview.controller().CoreWebView2() else {
+                    let _ = tx.send(Err("CoreWebView2 unavailable".to_string()));
+                    return;
+                };
+                let handler_tx = tx.clone();
+                let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                    move |result: windows_core::Result<()>, body: String| {
+                        let _ = handler_tx.send(match result {
+                            Ok(()) => Ok(body),
+                            Err(error) => Err(format!("{error}")),
+                        });
+                        Ok(())
+                    },
+                ));
+                let method = HSTRING::from(method.as_str());
+                let parameters = HSTRING::from(parameters.as_str());
+                if let Err(error) =
+                    core.CallDevToolsProtocolMethod(&method, &parameters, &handler)
+                {
+                    let _ = tx.send(Err(format!("{error}")));
+                }
+            }
+        })
+        .map_err(|error| format!("{error}"))?;
+    let body = rx
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|error| format!("{error}"))??;
+    let reply: Value =
+        serde_json::from_str(&body).map_err(|error| format!("invalid reply: {error}"))?;
+    // PUDDING-FORK[F036] WebView2 hands back the result object itself, not the
+    // `{"id":..,"result":..}` envelope of a raw DevTools socket. Accept both so a future
+    // runtime change cannot silently turn every probe into `null`.
+    if let Some(error) = reply.get("error") {
+        return Err(error["message"]
+            .as_str()
+            .unwrap_or("DevTools error")
+            .to_string());
+    }
+    Ok(match reply.get("result") {
+        Some(inner) => inner.clone(),
+        None => reply,
+    })
+}
+
+#[cfg(not(windows))]
+fn cdp_call(_app: &AppHandle, _method: &str, _parameters: &str) -> Result<Value, String> {
+    Err("unsupported".to_string())
+}
+
+/// PUDDING-FORK[F036] Flatten `Performance.getMetrics` into `{name: value}`. Chromium reports
+/// every metric as `{name, value}` and only after `Performance.enable`; before that the array is
+/// empty, which would look like a healthy idle renderer instead of a broken probe.
+fn metrics_to_map(result: &Value) -> serde_json::Map<String, Value> {
+    let mut metrics = serde_json::Map::new();
+    if let Some(list) = result["metrics"].as_array() {
+        for entry in list {
+            if let (Some(name), Some(value)) = (
+                entry["name"].as_str(),
+                entry["value"].as_f64(),
+            ) {
+                metrics.insert(name.to_string(), json!((value * 1000.0).round() / 1000.0));
+            }
+        }
+    }
+    metrics
+}
+
+/// PUDDING-FORK[F036] One renderer sample per minute: main-thread/script/raster counters plus
+/// heap and DOM size. The deltas between consecutive samples are what the log reader needs, so
+/// the raw cumulative values are kept verbatim and never smoothed here.
+fn renderer_probe(app: &AppHandle, performance_ready: bool) -> Value {
+    let mut data = json!({
+        "performanceReady": performance_ready,
+    });
+    if performance_ready {
+        match cdp_call(app, "Performance.getMetrics", "{}") {
+            Ok(result) => {
+                data["metrics"] = Value::Object(metrics_to_map(&result));
+            }
+            Err(error) => {
+                data["metricsError"] = json!(error);
+            }
+        }
+    }
+    match cdp_call(app, "Runtime.getHeapUsage", "{}") {
+        Ok(result) => data["heap"] = result,
+        Err(error) => data["heapError"] = json!(error),
+    }
+    match cdp_call(app, "Memory.getDOMCounters", "{}") {
+        Ok(result) => data["dom"] = result,
+        Err(error) => data["domError"] = json!(error),
+    }
+    data
+}
+
+/// PUDDING-FORK[F036] Enable the Performance domain once, then sample every minute. A failed
+/// enable is logged once so a run cannot silently produce an empty metrics map forever.
+fn start_renderer_probes(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(10));
+        let mut performance_ready = false;
+        match cdp_call(&app, "Performance.enable", "{}") {
+            Ok(_) => performance_ready = true,
+            Err(error) => logging::log_event(
+                LogLevel::Warn,
+                LogCategory::Perf,
+                "renderer_probe_unavailable",
+                json!({ "error": error }),
+            ),
+        }
+        // `SystemInfo.getInfo` needs the browser target and is expected to fail on WebView2.
+        // Record the refusal once so the log explains why GPU feature status cannot be read.
+        if let Err(error) = cdp_call(&app, "SystemInfo.getInfo", "{}") {
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Perf,
+                "system_info_unavailable",
+                json!({ "error": error }),
+            );
+        }
+        loop {
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Perf,
+                "renderer_probe",
+                renderer_probe(&app, performance_ready),
+            );
+            thread::sleep(Duration::from_secs(60));
+        }
+    });
+}
+
 /// PUDDING-FORK[F027] Keep WebView2's browser/GPU/renderer helpers in a Job Object so the
 /// deep-sleep memory trim can find every child process even when Argus only sampled the main
 /// process. KILL_ON_JOB_CLOSE also prevents orphaned msedgewebview2.exe processes.
@@ -2251,6 +2400,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         log(&format!("{PANEL} failed: {error}"));
         host(app).page_failed = true;
     }
+    start_renderer_probes(app);
     TrayIconBuilder::with_id(TRAY)
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("Pudding")
