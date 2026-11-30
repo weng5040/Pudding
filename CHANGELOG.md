@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `web/` 的混淆标识符整体还原为可读命名并补中文注释（PR #56，台账 F034）：`behavior.js`、`cat.js`、`keyboard.js`、`core.js`、`boards.js`、`custom.js`、`sound.js`、`gif.js`、`fur.js`、`tuning.js`、`life.js` 共 12 个文件；命名锚点为闭源前最后一个开源快照 `a9774b4`，除改名只补注释、统一引号和对象属性简写，运行行为不变。
+- `web/behavior.js` 的 `loop()` 里局部变量 `busy` 改名为 `deepSleep`：它表示「深睡」，而 `frame_summary.busy` 表示「走 rAF」，两者语义相反，原名容易读错。
+- 上游对照文档明确基线快照范围：`docs/fork-reports/keycat-v1.3.2-web.json` 只覆盖恢复目录的 `web-readable/`，对照新版本时 `--current` 也要指向等价的 `web-readable/`，否则会把 `src-tauri/` 算成新增文件。
+
 ## [0.0.7-beta.2] - 2026-11-30
 
 ### Added

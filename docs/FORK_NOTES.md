@@ -6,12 +6,14 @@
 
 | 项目 | 值 |
 |---|---|
-| 上游基线 | KeyCat `v1.3.2`（从发布包恢复的源码，放在仓库外，例如 `D:\KeyCat\v1.3.2`） |
-| 上次核对日期 | 2026-11-29 |
-| Pudding 版本 | `v0.0.6+test.1` |
+| 上游基线 | KeyCat `v1.3.2`（从发布包恢复的源码，放在仓库外，例如 `C:\Users\admin\Desktop\KeyCat-源码恢复`） |
+| 上次核对日期 | 2026-11-30 |
+| Pudding 版本 | `v0.0.7-beta.2` |
 | 对照方式 | `tools/fork-sync/compare.mjs` 按文件做哈希对比，生成 `docs/fork-reports/keycat-vX.Y.Z.md` |
 
 上游 `ElloboDK/KeyCat` 公开仓库目前只保留站点文件，不提供完整应用源码。新版本源码需要从官方发布包恢复，或使用你本地保留的恢复目录；恢复目录只作对照，不进入 Pudding 构建。
+
+`docs/fork-reports/keycat-v1.3.2-web.json` 是 **`web-readable/` 子目录**（18 个文件）的快照，`root` 字段写的就是 `web-readable`。所以对照时要拿它比 `web-readable`，不要比整个恢复目录，否则会多出一堆 `src-tauri/` 的「新增文件」。
 
 ## 2. 标记规范
 
@@ -64,13 +66,14 @@
 | F024 | 改造 | WebView2 启动参数增加后台网络/同步/扩展/着色器缓存精简和 V8 堆上限 48 MB | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `BROWSER_ARGS` | 生效中 | 所有 WebView2 共用同一组参数，避免第二个窗口 `0x8007139F` |
 | F025 | 改造 | 创建 WebView2 后调用 `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)` | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `apply_low_memory` / 各窗口创建点、`win/Cargo.toml` | 生效中 | 旧 WebView2 运行时无 `ICoreWebView2_19` 时静默跳过 |
 | F026 | 改造 | WebGL 渲染器关闭 stencil、使用低功耗 GPU 偏好，像素比上限从 2.0 降到 1.5 | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `web/core.js` | 生效中 | 降低 GPU/渲染缓冲和 DPR 放大后的显存占用 |
-| F027 | 改造 | 深度睡眠时把渲染循环从 rAF 切换为 55/85 ms 定时器，并调用 `trim_idle_memory` 回收 WebView2 子进程工作集 | Pudding 本地低功耗需求 m09621；参考 qianyiai/KuroCat 的 `win_trim_process_tree_working_set` / `onDeepSleep` | `web/behavior.js`、`win/src/main.rs`、`win/Cargo.toml` | 生效中 | 空闲/深睡不再 60 Hz 唤醒；trim 每 30 秒最多一次，避免和渲染抢占 |
+| F027 | 改造 | 深度睡眠时把渲染循环从 rAF 切换为定时器，并调用 `trim_idle_memory` 回收 WebView2 子进程工作集 | Pudding 本地低功耗需求 m09621；参考 qianyiai/KuroCat 的 `win_trim_process_tree_working_set` / `onDeepSleep` | `web/behavior.js`、`win/src/main.rs`、`win/Cargo.toml` | 生效中 | 具体定时器间隔已由 F033 接管（空闲 60 fps / 深睡 40 fps），本条的 55/85 ms 是历史值；trim 每 30 秒最多一次，避免和渲染抢占 |
 | F028 | 新增 | 本地诊断日志 M1：`off` / `standard` / `diagnostic` 三档，按会话写 `manifest.json` 与分类 JSONL，后台有界队列、批量 flush、4 MB 轮换 | Pudding 本地诊断需求 m10099 | `win/src/logging.rs`、`win/src/main.rs`、`docs/LOGGING_DESIGN.md`、`CHANGELOG.md` | 生效中 | 默认 `off`；旧 `log.txt`/`status.txt` 保留；M2–M4 继续补 perf/web/UI |
 | F029 | 新增 | 本地诊断日志 M2：按 Job Object 枚举 WebView2 子进程，定时采样 PID/角色/Working Set/Private Bytes/CPU/句柄，并记录 `trim_idle_memory` 的回收数量 | Pudding 本地诊断需求 m10099 | `win/src/perf.rs`、`win/src/main.rs`、`win/src/logging.rs`、`CHANGELOG.md` | 生效中 | 标准模式 30 秒一次，诊断模式 5 秒一次；采样线程只向有界日志队列投递，不阻塞 UI |
 | F030 | 新增 | 本地诊断日志 M3：前端错误、未处理 Promise、console.error、WebGL context lost、long task、可见性与帧/睡眠/调度指标批量上报 `web.jsonl` / `crash.jsonl` / `perf.jsonl` | Pudding 本地诊断需求 m10099 | `web/logging.js`、`web/behavior.js`、`win/src/logging.rs`、四个 HTML | 生效中 | 前端队列上限 32/2 秒批量发送；日志关闭时后端直接丢弃，不改变页面行为 |
 | F031 | 新增 | 本地诊断日志 M4：设置页系统页新增诊断日志卡，支持 `off` / `standard` / `diagnostic` 模式写入、状态显示、打开日志目录和导出 `export.zip` | Pudding 本地诊断需求 m10099 | `web/settings.html`、`win/src/logging.rs`、`win/src/main.rs`、`docs/LOGGING_DESIGN.md`、`CHANGELOG.md` | 生效中 | 模式切换下次启动生效；诊断模式 10 分钟自动停止待后续实现 |
 | F032 | 修复 | 睡眠动画（躺下、Z 气泡）不再通过 `busyUntil` 阻止深睡调度；`asleep && sleep > 0.96` 且无场景/录制时直接进入 `setTimeout/deepSleep` 并触发工作集回收 | Pudding 日志实测 m10711 | `web/behavior.js` 的 `loop` 调度分支 | 生效中 | 原逻辑每帧续期 `busyUntil`，导致永远保持 rAF；真实输入会清除 `asleep`，场景和 GIF 录制仍强制 rAF |
-| F033 | 新增 | 分档帧率策略：真实输入 1.5 秒内跟随显示器刷新率不设上限，空闲固定 60 fps，深睡固定 40 fps；定时器用自校正 deadline，单帧超时不会把平均帧率拉低 | Pudding 观感反馈 m11099 | `web/behavior.js` 的 `loop` 调度分支 | 生效中 | busy 判定从 `busyUntil` 改为 `lastInput`，否则空闲小动作会持续续期 `busyUntil`，144Hz 屏上空闲会跑满 144 fps；GIF 录制仍走 rAF |
+| F033 | 新增 | 分档帧率策略：真实输入 1.5 秒内跟随显示器刷新率不设上限，空闲固定 60 fps，深睡固定 40 fps；定时器用自校正 deadline，单帧超时不会把平均帧率拉低 | Pudding 观感反馈 m11099 | `web/behavior.js` 的 `loop` 调度分支 | 生效中 | 判定依据从 `busyUntil` 改为 `lastInput`，否则空闲小动作会持续续期 `busyUntil`，144Hz 屏上空闲会跑满 144 fps；GIF 录制仍走 rAF。`loop()` 里的局部变量名为 `deepSleep`，与 `frame_summary.busy`（表示「走 rAF」）语义相反，勿混用 |
+| F034 | 改造 | 把 `web/` 的混淆标识符整体还原为可读命名并补中文注释，行为保持不变 | Pudding 本地可维护性需求 m11500（PR #56） | `web/*.js` 12 个文件、`docs/FORK_NOTES.md` | 生效中 | 命名锚点是闭源前最后一个开源快照 `a9774b4`（`bec5de6c40`）；导出名与内部函数名存在历史错位（如内部 `capOutside` 导出为 `setYawn`），不要「顺手修正」；`tools/fork-sync/compare.mjs` 的 `web-readable` 快照不受影响，因为它记录的是上游而非 Pudding |
 
 ## 4. 上游功能清单（v1.3.2 基线）
 

@@ -129,7 +129,8 @@
     // nextBlink：下次自动眨眼；nextZ：下次冒「Z」的时间。
     nextBlink: now() + 3,
     nextZ: 0,
-    // busyUntil：忙到什么时候。loop() 用它判断是否需要满帧渲染（见 PUDDING-FORK[F033]）。
+    // busyUntil：还有动作在播时延长的时间点，用于「还有东西在动」这类判断。
+    // 注意：loop() 的帧率分档不看它（见 PUDDING-FORK[F032][F033]），空闲小动作也会续期它。
     rub: 0,
     // lastPaw：最近用哪只前爪打字（'L'/'R'），影响视线落点。
     busyUntil: now() + 2,
@@ -2584,28 +2585,30 @@
     // PUDDING-FORK[F032] Sleep-only visuals (lying down, Z bubbles) extend busyUntil every
     // frame; they must not keep the renderer awake forever. Real input clears asleep, while
     // scenes and GIF recording still force rAF.
-    // busy：真正意义上的「深睡」——睡着、几乎化开、没有小剧场、没在录制。
-    const busy = S.asleep && S.sleep > 0.96 && !S.scene && !S.rec;
+    // deepSleep：真正意义上的「深睡」——睡着、几乎化开、没有小剧场、没在录制。
+    // 注意别和 S.busyUntil 混：那个是「还有东西在动」的宽泛标记，空闲小动作也会续期。
+    const deepSleep = S.asleep && S.sleep > 0.96 && !S.scene && !S.rec;
     // PUDDING-FORK[F033] Only recent real input (or GIF recording) earns an uncapped rAF loop;
     // idle animations still get frames but paced at 60 fps, and deep sleep at 40 fps. Using
     // busyUntil here would keep a 144 Hz panel at 144 fps, because idle animations extend it.
     // recent：1.5 秒内有真实输入。只有这种情况才值得满帧。
     const recent = t - S.lastInput < 1.5;
-    const useRaf = !busy && (recent || S.rec);
+    const useRaf = !deepSleep && (recent || S.rec);
     let mode = 'rAF';
-    // PUDDING-FORK[F033] Frame pacing: busy follows the display refresh with no cap; awake idle
-    // targets 60 fps and deep sleep 40 fps. The timer deadline accumulates in fixed steps and is
-    // corrected against the current clock, so a long frame does not shift the average rate.
-// 节流路径用「累加固定步长再对齐当前时钟」的方式，
+    // PUDDING-FORK[F033] Frame pacing: recent input follows the display refresh with no cap;
+    // awake idle targets 60 fps and deep sleep 40 fps. The timer deadline accumulates in fixed
+    // steps and is corrected against the current clock, so a long frame does not shift the
+    // average rate.
+    // 节流路径用「累加固定步长再对齐当前时钟」的方式，
     // 这样偶尔一帧跑长了也不会把平均帧率拉低（不会出现补偿性连发）。
     if (useRaf) {
       prevAt = t;
       requestAnimationFrame(loop);
     } else {
-      const stepSec = busy ? 1 / 40 : 1 / 60;
-      mode = busy ? 'setTimeout/deepSleep' : 'setTimeout/idle';
+      const stepSec = deepSleep ? 1 / 40 : 1 / 60;
+      mode = deepSleep ? 'setTimeout/deepSleep' : 'setTimeout/idle';
       // 深睡每 30 秒请宿主 trim 一次内存（Rust 侧的 trim_idle_memory 命令）。
-      if (busy && t - S.trimAt > 30) {
+      if (deepSleep && t - S.trimAt > 30) {
         S.trimAt = t;
         try {
           window.__TAURI_INTERNALS__?.invoke('trim_idle_memory').catch(() => {});
@@ -2644,7 +2647,7 @@
         frameP95Ms: +p95.toFixed(2),
         scheduler: mode,
         busy: !!useRaf,
-        deepSleep: busy,
+        deepSleep: deepSleep,
         asleep: !!S.asleep,
         sleep: +(S.sleep || 0).toFixed(3),
         pose: S.sleepPose || null,
