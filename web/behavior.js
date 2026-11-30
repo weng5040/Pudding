@@ -2076,14 +2076,17 @@
       return;
     }
     const _0x1e44ca = _0x3f0a78();
-    const _0x35e425 = _0x1e44ca < _0x55cf5c.busyUntil || _0x55cf5c.rec;
+    // PUDDING-FORK[F032] Sleep-only visuals (lying down, Z bubbles) extend busyUntil every
+    // frame; they must not keep the renderer awake forever. Real input clears asleep, while
+    // scenes and GIF recording still force rAF.
+    const _0x2c3a7b = _0x55cf5c.asleep && _0x55cf5c.sleep > 0.96 && !_0x55cf5c.scene && !_0x55cf5c.rec;
+    const _0x35e425 = (!_0x2c3a7b && _0x1e44ca < _0x55cf5c.busyUntil) || _0x55cf5c.rec;
     let _0x48e4cb = "rAF";
     // PUDDING-FORK[F027] KuroCat-style idle pacing: rAF only while busy; awake idle 55 ms,
     // deep sleep 85 ms. Deep sleep also asks the host to trim WebView2's working set.
     if (_0x35e425) {
       requestAnimationFrame(_0x2288ec);
     } else {
-      const _0x2c3a7b = _0x55cf5c.asleep && _0x55cf5c.sleep > 0.96;
       _0x48e4cb = _0x2c3a7b ? "setTimeout/deepSleep" : "setTimeout/idle";
       if (_0x2c3a7b && _0x1e44ca - _0x55cf5c.trimAt > 30) {
         _0x55cf5c.trimAt = _0x1e44ca;
@@ -2116,6 +2119,8 @@
         fps: +(_0x4f8e21.frames / (_0x1e44ca - _0x4f8e21.at)).toFixed(2),
         frameP95Ms: +_0x5e65b9.toFixed(2),
         scheduler: _0x48e4cb,
+        busy: !!_0x35e425,
+        deepSleep: _0x2c3a7b,
         asleep: !!_0x55cf5c.asleep,
         sleep: +(_0x55cf5c.sleep || 0).toFixed(3),
         pose: _0x55cf5c.sleepPose || null,
