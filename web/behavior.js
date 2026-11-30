@@ -2084,19 +2084,19 @@
     // scenes and GIF recording still force rAF.
     const _0x2c3a7b = _0x55cf5c.asleep && _0x55cf5c.sleep > 0.96 && !_0x55cf5c.scene && !_0x55cf5c.rec;
     // PUDDING-FORK[F033] Only recent real input (or GIF recording) earns an uncapped rAF loop;
-    // idle animations still get frames but paced at 60 fps, and deep sleep at 30 fps. Using
+    // idle animations still get frames but paced at 60 fps, and deep sleep at 40 fps. Using
     // busyUntil here would keep a 144 Hz panel at 144 fps, because idle animations extend it.
     const _0x1b7a4e = _0x1e44ca - _0x55cf5c.lastInput < 1.5;
     const _0x35e425 = !_0x2c3a7b && (_0x1b7a4e || _0x55cf5c.rec);
     let _0x48e4cb = "rAF";
     // PUDDING-FORK[F033] Frame pacing: busy follows the display refresh with no cap; awake idle
-    // targets 60 fps and deep sleep 30 fps. The timer deadline accumulates in fixed steps and is
+    // targets 60 fps and deep sleep 40 fps. The timer deadline accumulates in fixed steps and is
     // corrected against the current clock, so a long frame does not shift the average rate.
     if (_0x35e425) {
       _0x6a1c3f = _0x1e44ca;
       requestAnimationFrame(_0x2288ec);
     } else {
-      const _0x4a1f2e = _0x2c3a7b ? 1 / 30 : 1 / 60;
+      const _0x4a1f2e = _0x2c3a7b ? 1 / 40 : 1 / 60;
       _0x48e4cb = _0x2c3a7b ? "setTimeout/deepSleep" : "setTimeout/idle";
       if (_0x2c3a7b && _0x1e44ca - _0x55cf5c.trimAt > 30) {
         _0x55cf5c.trimAt = _0x1e44ca;
