@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.0.7-beta.7] - 2026-12-02
+
 ### Added
 
 - 主循环改为单一帧率档位 + 自动 vsync 对齐（台账 F039）：用原始 rAF 间隔估计刷新率，每秒重算倍数 `stride = max(1, floor(刷新率 / 60))`，按「刷新周期 × stride」节流，保证帧率不低于 60 fps。144 Hz → 72 fps、120 Hz → 60 fps、90 Hz → 90 fps、240 Hz → 60 fps；`frame_summary` 增加 `vsync`（`hz` / `stride` / `targetFps`）
@@ -224,7 +226,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.6...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.7...HEAD
+[0.0.7-beta.7]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.7
 [0.0.7-beta.6]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.6
 [0.0.7-beta.5]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.5
 [0.0.7-beta.4]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.4
