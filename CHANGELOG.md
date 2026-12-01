@@ -6,6 +6,23 @@
 
 ## [Unreleased]
 
+## [0.0.7-beta.6] - 2026-12-01
+
+### Changed
+
+- **回退 PR #46 及之后的全部性能优化**（台账 F024 / F025 / F026 / F027 / F032 / F033），回到 KeyCat 上游的默认行为。原因：本地对照测试确认渲染进程会在启动 10–15 分钟后出现 CPU 阶跃（从 ~25% 涨到 250–390%，单帧成本涨约 9 倍，帧率与 drawcall 不变），而这批优化是唯一在时间上与阶跃同步引入的改动；回退后跑满 14 分 29 秒，渲染进程 CPU 中位 58%、峰值 101%，阶跃不再出现。
+  - F024 浏览器精简参数与 48MB V8 堆上限 → 移除，回到 KeyCat 原始参数（F037 的遮挡/后台化规避参数一并移除）；
+  - F025 `SetMemoryUsageTargetLevel(LOW)` → 不再调用；
+  - F026 `stencil:false` / `powerPreference:'low-power'` / DPR 上限 1.5 → 回到上游默认；
+  - F027 工作集 trim → `trim_idle_memory` 只记录 `{"trimmed":0,"disabled":"baseline"}`，不再回收内存；Job Object 保留，因为 F029 的进程采样依赖它；
+  - F032 / F033 / F054 分档帧率 → 恢复上游「永远 `requestAnimationFrame`」的主循环，深睡不再降频。
+- 代价：总工作集约 490–530 MB（优化版约 200 MB），渲染进程单进程 136–167 MB。内存优化将在后续版本中单独、逐项重新引入并验证。
+
+### Added
+
+- 诊断日志新增「GPU 合成回退」全套观测点（台账 F037）：浏览器参数追加遮挡/后台化相关开关并输出 Chromium 自身日志 `chrome.log`（`--enable-logging=file`，避免 GUI 进程弹控制台窗口）；`process_tree` 每个进程新增 `threadCount`；新增 `window_probe`（DWM cloak / 最小化 / 可见性 / 窗口矩形，每 30 秒）；`renderer_probe` 增加 `Page.getLayoutMetrics`；`frame_summary` 的 `renderer` 增加几何体/纹理/着色器程序计数并新增 `jsMem`；前端日志记录 `focus` / `blur` / `pageshow` / `pagehide` / `resize` 时间线；启动时记录一条 `browser_args`。
+- 进程树采样兜底：用 `ICoreWebView2::BrowserProcessId` 记住浏览器进程号，再用 Toolhelp 快照按父子关系补全进程树。提权启动时 WebView2 的父进程会变成 `explorer.exe`，此前 Job Object 里只剩主进程，导致 `perf.jsonl` 采不到任何 WebView2 子进程。
+
 ## [0.0.7-beta.5] - 2026-12-01
 
 ### Added
@@ -189,7 +206,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.5...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.6...HEAD
+[0.0.7-beta.6]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.6
 [0.0.7-beta.5]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.5
 [0.0.7-beta.4]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.4
 [0.0.7-beta.3]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.3

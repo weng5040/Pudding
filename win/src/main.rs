@@ -48,33 +48,75 @@ const CUSTOM: &str = "custom";
 /// Every webview gets the same arguments, since they share one data folder: WebView2's own
 /// defaults, plus letting the purr (Web Audio) start without a click on the page.
 ///
-/// PUDDING-FORK[F024] Trim Chromium's background work and cap the V8 heap so a desktop pet
-/// does not reserve browser-sized caches while idle. These must stay identical for every
-/// webview in the same WebView2 data folder, or Windows rejects later windows with 0x8007139F.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,BackForwardCache,MediaRouter,OptimizationHints --disable-background-networking --disable-sync --disable-extensions --disable-gpu-shader-disk-cache --js-flags=--max-old-space-size=48 --autoplay-policy=no-user-gesture-required";
+/// PUDDING-BASELINE[PR46-REVERT] Performance tuning is stripped back to the original KeyCat
+/// arguments so the renderer CPU jump can be bisected against a clean baseline. Removed here:
+/// F024's background-work trims (`Translate,BackForwardCache,MediaRouter,OptimizationHints`,
+/// `--disable-background-networking`, `--disable-sync`, `--disable-extensions`,
+/// `--disable-gpu-shader-disk-cache`) and its 48 MB V8 heap cap; F037's occlusion/backgrounding
+/// mitigation flags. What stays is the original `--autoplay-policy` (needed for the purr) and
+/// F037's `chrome.log` logging below, which is observation, not tuning.
+/// These must stay identical for every webview in the same WebView2 data folder, or Windows
+/// rejects later windows with 0x8007139F.
+const BROWSER_FEATURE_SWITCHES: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+/// PUDDING-FORK[F037] Build the per-webview browser arguments. Two things are appended at runtime:
+/// Chromium's own verbose log, so a GPU->software fallback leaves a reason in `chrome.log` next to
+/// `perf.jsonl`; and an optional `PUDDING_BROWSER_EXTRA` escape hatch so a mitigation flag can be
+/// A/B tested without a rebuild. The result must stay identical across every webview of one launch,
+/// or Windows refuses the later windows with 0x8007139F.
+fn browser_args() -> String {
+    let mut args = String::from(BROWSER_FEATURE_SWITCHES);
+    if let Some(dir) = logging::session_dir() {
+        let log = dir.join("chrome.log");
+        // PUDDING-FORK[F037] `=file` matters: plain `--enable-logging` also sends the browser
+        // process's stderr to a console, and a GUI app has none, so Windows pops a black console
+        // window next to the cat. `=file` keeps the log and drops the console.
+        args.push_str(" --enable-logging=file --v=1");
+        args.push_str(&format!(" --log-file={}", log.display()));
+    }
+    if let Ok(extra) = std::env::var("PUDDING_BROWSER_EXTRA") {
+        let extra = extra.trim();
+        if !extra.is_empty() {
+            args.push(' ');
+            args.push_str(extra);
+        }
+    }
+    args
+}
 
 /// PUDDING-FORK[F025] Ask WebView2 for its official low-memory target level. This tells
 /// Chromium/V8/Blink/Skia to shed idle caches more aggressively; older WebView2 runtimes
 /// simply do not expose ICoreWebView2_19, in which case this is a no-op.
+/// PUDDING-BASELINE[PR46-REVERT] F025's `SetMemoryUsageTargetLevel(LOW)` is disabled for the
+/// baseline build: it asks Chromium to drop caches aggressively, which is itself a suspect for
+/// the renderer CPU jump. The call sites stay so reverting this is a one-line change.
 #[cfg(windows)]
-fn apply_low_memory(window: &WebviewWindow) {
-    let _ = window.with_webview(|webview| {
-        use webview2_com::Microsoft::Web::WebView2::Win32::{
-            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-        };
-        use windows_core::Interface;
-        unsafe {
-            if let Ok(core) = webview.controller().CoreWebView2() {
-                if let Ok(wv19) = core.cast::<ICoreWebView2_19>() {
-                    let _ = wv19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
-                }
+fn apply_low_memory(_window: &WebviewWindow) {}
+
+#[cfg(not(windows))]
+fn apply_low_memory(_window: &WebviewWindow) {}
+
+/// PUDDING-FORK[F037] Ask WebView2 for the browser process id once the window exists. The perf
+/// sampler uses it to rebuild the helper tree even when Windows reparented it to explorer.exe.
+#[cfg(windows)]
+fn remember_browser_pid(window: &WebviewWindow) {
+    let _ = window.with_webview(|webview| unsafe {
+        if let Ok(core) = webview.controller().CoreWebView2() {
+            let mut pid = 0u32;
+            if core.BrowserProcessId(&mut pid).is_ok() && pid != 0 {
+                BROWSER_PID.store(pid, Ordering::Relaxed);
             }
         }
     });
 }
 
 #[cfg(not(windows))]
-fn apply_low_memory(_window: &WebviewWindow) {}
+fn remember_browser_pid(_window: &WebviewWindow) {}
+
+#[cfg(windows)]
+pub(crate) fn browser_pid() -> u32 {
+    BROWSER_PID.load(Ordering::Relaxed)
+}
 
 /// PUDDING-FORK[F036] Generic page-level DevTools call. WebView2 exposes the *page* target only,
 /// so `SystemInfo.getInfo` (the chrome://gpu answer) is refused with "only supported on the
@@ -184,6 +226,12 @@ fn renderer_probe(app: &AppHandle, performance_ready: bool) -> Value {
         Ok(result) => data["dom"] = result,
         Err(error) => data["domError"] = json!(error),
     }
+    // PUDDING-FORK[F037] Layout/compositor viewport: a sudden change here (or a scroll offset that
+    // keeps moving) means something is re-laying-out or re-rasterising the page every frame.
+    match cdp_call(app, "Page.getLayoutMetrics", "{}") {
+        Ok(result) => data["layout"] = result,
+        Err(error) => data["layoutError"] = json!(error),
+    }
     data
 }
 
@@ -193,6 +241,17 @@ fn start_renderer_probes(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         thread::sleep(Duration::from_secs(10));
+        // PUDDING-FORK[F037] The controller is not guaranteed to exist right after build(), so
+        // ask again here where the page has certainly loaded.
+        if let Some(window) = app.get_webview_window(PANEL) {
+            remember_browser_pid(&window);
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Perf,
+                "webview_browser_pid",
+                json!({ "pid": browser_pid() }),
+            );
+        }
         let mut performance_ready = false;
         match cdp_call(&app, "Performance.enable", "{}") {
             Ok(_) => performance_ready = true,
@@ -225,11 +284,94 @@ fn start_renderer_probes(app: &AppHandle) {
     });
 }
 
+/// PUDDING-FORK[F037] Window-level state that can make Chromium abandon hardware compositing:
+/// DWM cloak, minimise, focus, native visibility and the on-screen rect. If CPU jumps while
+/// `dwmCloaked` turns 1 (or `minimized` turns true), the overlay was covered and Chromium is
+/// allowed to drop the compositor; if none of that changes, the cause is inside the renderer.
+#[cfg(windows)]
+fn window_probe(app: &AppHandle) -> Value {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic, IsWindowVisible};
+
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmGetWindowAttribute(
+            hwnd: isize,
+            attribute: u32,
+            out: *mut core::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    const DWMWA_CLOAKED: u32 = 14;
+
+    let mut data = json!({});
+    let Some(window) = app.get_webview_window(PANEL) else {
+        data["panelMissing"] = json!(true);
+        return data;
+    };
+    data["visible"] = json!(window.is_visible().unwrap_or(false));
+    data["minimized"] = json!(window.is_minimized().unwrap_or(false));
+    data["focused"] = json!(window.is_focused().unwrap_or(false));
+    if let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) {
+        data["rect"] = json!([position.x, position.y, size.width, size.height]);
+    }
+    if let Ok(hwnd) = window.hwnd() {
+        let handle = HWND(hwnd.0);
+        unsafe {
+            data["winVisible"] = json!(IsWindowVisible(handle).as_bool());
+            data["iconic"] = json!(IsIconic(handle).as_bool());
+            let mut rect: RECT = std::mem::zeroed();
+            if GetWindowRect(handle, &mut rect).is_ok() {
+                data["winRect"] = json!([rect.left, rect.top, rect.right, rect.bottom]);
+            }
+            let mut cloaked: u32 = 0;
+            let status = DwmGetWindowAttribute(
+                hwnd.0 as isize,
+                DWMWA_CLOAKED,
+                &mut cloaked as *mut u32 as *mut core::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            data["dwmCloaked"] = json!(if status == 0 { cloaked } else { u32::MAX });
+        }
+    }
+    data
+}
+
+#[cfg(not(windows))]
+fn window_probe(_app: &AppHandle) -> Value {
+    json!({})
+}
+
+/// PUDDING-FORK[F037] Log the window probe every 30 s so the moment the renderer slows down can be
+/// matched against a cloak/minimise/focus change.
+fn start_window_probes(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(5));
+        loop {
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Window,
+                "window_probe",
+                window_probe(&app),
+            );
+            thread::sleep(Duration::from_secs(30));
+        }
+    });
+}
+
 /// PUDDING-FORK[F027] Keep WebView2's browser/GPU/renderer helpers in a Job Object so the
 /// deep-sleep memory trim can find every child process even when Argus only sampled the main
 /// process. KILL_ON_JOB_CLOSE also prevents orphaned msedgewebview2.exe processes.
 #[cfg(windows)]
 static WINDOWS_JOB_HANDLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// PUDDING-FORK[F037] WebView2 can start its browser process through explorer.exe (seen when
+/// Pudding itself runs elevated), so the helper tree is not always inside our Job Object and the
+/// perf sampler would only see the main process. Remember the browser PID that WebView2 reports
+/// and let the sampler walk its children with a Toolhelp snapshot as a fallback.
+#[cfg(windows)]
+static BROWSER_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 #[cfg(not(windows))]
 fn setup_job_object() {}
@@ -312,7 +454,11 @@ fn setup_job_object() {
 /// PUDDING-FORK[F027] Ask Windows to return cold WebView2 pages to the OS. This is the same
 /// working-set trim KuroCat performs when its cat enters deep sleep; the 30 s throttle keeps it
 /// from fighting the renderer while the cat is still waking up.
+///
+/// PUDDING-BASELINE[PR46-REVERT] v0.0.7-beta.6 起 `trim_idle_memory` 不再调用它，函数保留供后续
+/// 逐项重新引入内存优化时复用；`allow(dead_code)` 只为压掉“never used”告警。
 #[cfg(windows)]
+#[allow(dead_code)]
 fn trim_process_tree_working_set(force: bool) -> usize {
     use std::sync::atomic::AtomicU64;
     use windows_sys::Win32::Foundation::CloseHandle;
@@ -362,21 +508,19 @@ fn trim_process_tree_working_set(_force: bool) -> usize {
     0
 }
 
+/// PUDDING-BASELINE[PR46-REVERT] F027's working-set trim is disabled for the baseline build.
+/// The command stays registered (and still logs) so the frontend call cannot break and the log
+/// keeps proving that nothing was trimmed. The Job Object itself is kept: F029's perf sampler
+/// needs it to enumerate the WebView2 helpers, which is observation rather than tuning.
 #[tauri::command]
 async fn trim_idle_memory() {
     #[cfg(windows)]
-    {
-        let trimmed =
-            tauri::async_runtime::spawn_blocking(|| trim_process_tree_working_set(false))
-                .await
-                .unwrap_or(0);
-        logging::log_event(
-            LogLevel::Info,
-            LogCategory::Perf,
-            "trim_idle_memory",
-            json!({ "trimmed": trimmed }),
-        );
-    }
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::Perf,
+        "trim_idle_memory",
+        json!({ "trimmed": 0, "disabled": "baseline" }),
+    );
 }
 
 /// Frontend batches already-aggregated events here. This is deliberately fire-and-forget:
@@ -848,7 +992,7 @@ fn create_panel(app: &AppHandle, label: &'static str) -> tauri::Result<()> {
         .focused(false)
         .focusable(false)
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
-        .additional_browser_args(BROWSER_ARGS)
+        .additional_browser_args(&browser_args())
         .initialization_script(BRIDGE)
         .on_page_load(move |window, payload| {
             if payload.event() == PageLoadEvent::Finished {
@@ -857,6 +1001,7 @@ fn create_panel(app: &AppHandle, label: &'static str) -> tauri::Result<()> {
         })
         .build()?;
     apply_low_memory(&panel);
+    remember_browser_pid(&panel);
     let origin = saved_origin(app, label).unwrap_or_else(|| default_origin(app, label, size));
     panel.set_position(origin)?;
     panel.set_ignore_cursor_events(true)?;
@@ -1893,7 +2038,7 @@ fn open_settings(app: &AppHandle) {
         .maximizable(false)
         .visible(false)
         .center()
-        .additional_browser_args(BROWSER_ARGS)
+        .additional_browser_args(&browser_args())
         .initialization_script(BRIDGE)
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
@@ -1975,7 +2120,7 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
         .maximizable(false)
         .visible(false)
         .center()
-        .additional_browser_args(BROWSER_ARGS)
+        .additional_browser_args(&browser_args())
         .initialization_script(BRIDGE)
         .on_page_load(move |window, payload| {
             match payload.event() {
@@ -2023,7 +2168,7 @@ fn open_stats(app: &AppHandle) {
         .maximizable(false)
         .visible(false)
         .center()
-        .additional_browser_args(BROWSER_ARGS)
+        .additional_browser_args(&browser_args())
         .initialization_script(BRIDGE)
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
@@ -2370,6 +2515,14 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
             "loggingReady": logging_ready
         }),
     );
+    // PUDDING-FORK[F037] Record the exact browser switches this run used. Without it a later reader
+    // cannot tell whether a run that stopped falling back had the mitigation flag or not.
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::App,
+        "browser_args",
+        json!({ "args": browser_args() }),
+    );
     perf::start(app.clone());
     app.manage(Mutex::new(Host {
         store: Store::open(dir.join("settings.json")),
@@ -2401,6 +2554,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         host(app).page_failed = true;
     }
     start_renderer_probes(app);
+    start_window_probes(app);
     TrayIconBuilder::with_id(TRAY)
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("Pudding")

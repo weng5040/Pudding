@@ -8,7 +8,7 @@
 pub fn start(_app: tauri::AppHandle) {}
 
 #[cfg(windows)]
-pub fn start(app: tauri::AppHandle) {
+pub fn start(_app: tauri::AppHandle) {
     use crate::logging::{self, LogCategory, LogLevel, LogMode};
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
@@ -51,7 +51,17 @@ fn sample(
     let mut processes = Vec::new();
     let mut total_working_set = 0u64;
     let mut total_private = 0u64;
-    for pid in crate::job_process_ids() {
+    let threads = thread_counts();
+    let mut pids = crate::job_process_ids();
+    let root = crate::browser_pid();
+    if root != 0 {
+        for pid in process_tree_ids(root) {
+            if !pids.contains(&pid) {
+                pids.push(pid);
+            }
+        }
+    }
+    for pid in pids {
         let Some(stats) = process_stats(pid) else { continue };
         let cpu_percent = previous_cpu
             .get(&pid)
@@ -69,7 +79,8 @@ fn sample(
             "workingSet": stats.working_set,
             "privateBytes": stats.private_bytes,
             "cpuPercentOneCore": (cpu_percent * 100.0).round() / 100.0,
-            "handles": stats.handles
+            "handles": stats.handles,
+            "threadCount": threads.get(&pid).copied().unwrap_or(0)
         }));
     }
 
@@ -90,13 +101,121 @@ struct ProcessStats {
     handles: u32,
 }
 
+/// PUDDING-FORK[F037] Thread count per process. A software-raster fallback shows up as the renderer
+/// spawning several raster worker threads, so the count is the cheapest direct evidence that the
+/// extra CPU is compositor/raster work rather than the JavaScript main thread.
+#[cfg(windows)]
+#[repr(C)]
+struct ThreadEntry32 {
+    size: u32,
+    usage: u32,
+    thread_id: u32,
+    owner_pid: u32,
+    base_pri: i32,
+    delta_pri: i32,
+    flags: u32,
+}
+
+#[cfg(windows)]
+extern "system" {
+    fn CreateToolhelp32Snapshot(flags: u32, process_id: u32) -> isize;
+    fn Thread32First(snapshot: isize, entry: *mut ThreadEntry32) -> i32;
+    fn Thread32Next(snapshot: isize, entry: *mut ThreadEntry32) -> i32;
+}
+
+#[cfg(windows)]
+fn thread_counts() -> std::collections::HashMap<u32, u32> {
+    const TH32CS_SNAPTHREAD: u32 = 0x0000_0004;
+    let mut counts = std::collections::HashMap::new();
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if snapshot == 0 || snapshot == -1 {
+            return counts;
+        }
+        let mut entry: ThreadEntry32 = std::mem::zeroed();
+        entry.size = std::mem::size_of::<ThreadEntry32>() as u32;
+        let mut ok = Thread32First(snapshot, &mut entry) != 0;
+        while ok {
+            *counts.entry(entry.owner_pid).or_insert(0u32) += 1;
+            entry.size = std::mem::size_of::<ThreadEntry32>() as u32;
+            ok = Thread32Next(snapshot, &mut entry) != 0;
+        }
+        let _ = CloseHandle(snapshot);
+    }
+    counts
+}
+
+/// PUDDING-FORK[F037] Parent/child map from a Toolhelp process snapshot. Used only when the Job
+/// Object did not inherit the WebView2 helpers (an elevated launch can reparent the browser
+/// process to explorer.exe), so the tree is rebuilt from the pid WebView2 itself reported.
+#[cfg(windows)]
+#[repr(C)]
+struct ProcessEntry32 {
+    size: u32,
+    usage: u32,
+    process_id: u32,
+    default_heap_id: usize,
+    module_id: u32,
+    thread_count: u32,
+    parent_pid: u32,
+    base_pri: i32,
+    flags: u32,
+    exe_file: [u16; 260],
+}
+
+#[cfg(windows)]
+extern "system" {
+    fn Process32First(snapshot: isize, entry: *mut ProcessEntry32) -> i32;
+    fn Process32Next(snapshot: isize, entry: *mut ProcessEntry32) -> i32;
+}
+
+#[cfg(windows)]
+fn process_tree_ids(root: u32) -> Vec<u32> {
+    use std::collections::HashMap;
+    const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
+    if root == 0 {
+        return Vec::new();
+    }
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == 0 || snapshot == -1 {
+            return Vec::new();
+        }
+        let mut entry: ProcessEntry32 = std::mem::zeroed();
+        entry.size = std::mem::size_of::<ProcessEntry32>() as u32;
+        let mut ok = Process32First(snapshot, &mut entry) != 0;
+        while ok {
+            children
+                .entry(entry.parent_pid)
+                .or_default()
+                .push(entry.process_id);
+            entry.size = std::mem::size_of::<ProcessEntry32>() as u32;
+            ok = Process32Next(snapshot, &mut entry) != 0;
+        }
+        let _ = CloseHandle(snapshot);
+    }
+    let mut out = vec![root];
+    let mut index = 0;
+    while index < out.len() {
+        if let Some(kids) = children.get(&out[index]) {
+            for &kid in kids {
+                if !out.contains(&kid) {
+                    out.push(kid);
+                }
+            }
+        }
+        index += 1;
+    }
+    out
+}
+
 #[cfg(windows)]
 #[repr(C)]
 struct FileTime {
     low: u32,
     high: u32,
 }
-
 #[cfg(windows)]
 #[repr(C)]
 struct ProcessMemoryCountersEx {

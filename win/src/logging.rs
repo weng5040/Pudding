@@ -340,6 +340,12 @@ pub fn dropped_events() -> u64 {
     DROPPED.load(Ordering::Relaxed)
 }
 
+/// PUDDING-FORK[F037] Directory of the log session that is running, if logging is on. The browser
+/// argument builder uses it to point Chromium's own verbose log at the same folder as app.jsonl.
+pub fn session_dir() -> Option<PathBuf> {
+    SESSION_DIR.get().cloned()
+}
+
 /// Snapshot for the settings page. `mode` is what this process is logging at; `configured`
 /// is what the next launch will use after the user changes it.
 pub fn status() -> Value {

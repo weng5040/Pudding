@@ -161,22 +161,16 @@ const K = {};
   // 参数说明：
   //   antialias          开抗锯齿。猫是矢量风格的平涂图形，边缘必须干净
   //   alpha              画布透明，露出桌面壁纸
-  //   stencil: false     不用模板缓冲 —— 本项目完全没用到，省显存与带宽
   //   premultipliedAlpha 预乘 alpha，与窗口合成器配合更自然，避免边缘发黑
-  //   powerPreference    'low-power'：优先集显/低功耗 GPU。这是个常驻桌面的
-  //                      小挂件，不该为它唤醒独显
+  //   （stencil 与 powerPreference 是 F026 加的性能优化，本构建已回退，见下方 BASELINE 注释）
+  // PUDDING-BASELINE[PR46-REVERT] F026 的三处改动（stencil:false、powerPreference:'low-power'、
+  // DPR 上限 1.5）在本构建里全部回退，回到上游默认的 WebGL 上下文与像素比。
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     alpha: true,
-    stencil: false,
-    premultipliedAlpha: true,
-    powerPreference: 'low-power'
+    premultipliedAlpha: true
   });
-  // PUDDING-FORK[F026] 让 WebGL 表面更省资源：去掉模板缓冲、偏向低功耗 GPU，
-  // 并把像素比上限从原版的 2.0 降到 1.5。
-  // 像素比直接决定片元着色量：Retina 屏上 2.0 意味着 4 倍像素，1.5 只需 2.25 倍。
-  // 对平涂风格来说画质损失几乎不可见，但 GPU 占用明显下降。
-  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
   renderer.setClearColor(0, 0);   // 透明清屏（不填黑）
   document.body.appendChild(renderer.domElement);
 

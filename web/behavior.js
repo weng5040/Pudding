@@ -2574,10 +2574,9 @@
   // PUDDING-FORK[F036] work 记录每帧三段耗时（update / setHover / render），
   // 用来回答「帧率没变但进程 CPU 涨了 9 倍」到底是 JS 变贵还是渲染后端变贵。
   const stat = { at: lastAt, frames: 0, samples: [], work: [] };
-// loop()：渲染主循环。三条调度路径——
-//   rAF        最近有真实输入或正在录制 → 跟随显示器刷新率（不设上限）
-//   setTimeout/idle      空闲 → 60fps
-//   setTimeout/deepSleep 深睡 → 40fps，并每 30 秒请求宿主回收内存
+// loop()：渲染主循环。本构建为 BASELINE（回退 PR #46 及之后的性能优化），
+// 只有一条路径：永远 requestAnimationFrame，跟随显示器刷新率。
+// 上游原版的分档帧率（空闲 60fps / 深睡 40fps + 定时 trim）在此不生效。
   // PUDDING-FORK[F032][F033] 的注释保留在原位，说明为什么不能用 busyUntil 决定帧率。
   function loop() {
     S.ticks = (S.ticks || 0) + 1;
@@ -2597,30 +2596,13 @@
     // busyUntil here would keep a 144 Hz panel at 144 fps, because idle animations extend it.
     // recent：1.5 秒内有真实输入。只有这种情况才值得满帧。
     const recent = t - S.lastInput < 1.5;
-    const useRaf = !deepSleep && (recent || S.rec);
+    // PUDDING-BASELINE[PR46-REVERT] F032/F033/F054 的分档帧率在本构建里整体回退：恢复上游
+    // 「永远 requestAnimationFrame」的主循环，深睡也不再降频、不再请求宿主 trim 内存。
+    // mode 固定为 rAF，frame_summary 继续上报，便于和之前的分档版本逐字段对比。
+    const useRaf = true;
     let mode = 'rAF';
-    // PUDDING-FORK[F033] Frame pacing: recent input follows the display refresh with no cap;
-    // awake idle targets 60 fps and deep sleep 40 fps. The timer deadline accumulates in fixed
-    // steps and is corrected against the current clock, so a long frame does not shift the
-    // average rate.
-    // 节流路径用「累加固定步长再对齐当前时钟」的方式，
-    // 这样偶尔一帧跑长了也不会把平均帧率拉低（不会出现补偿性连发）。
-    if (useRaf) {
-      prevAt = t;
-      requestAnimationFrame(loop);
-    } else {
-      const stepSec = deepSleep ? 1 / 40 : 1 / 60;
-      mode = deepSleep ? 'setTimeout/deepSleep' : 'setTimeout/idle';
-      // 深睡每 30 秒请宿主 trim 一次内存（Rust 侧的 trim_idle_memory 命令）。
-      if (deepSleep && t - S.trimAt > 30) {
-        S.trimAt = t;
-        try {
-          window.__TAURI_INTERNALS__?.invoke('trim_idle_memory').catch(() => {});
-        } catch (_) {}
-      }
-      prevAt = Math.max(prevAt + stepSec, t);
-      setTimeout(loop, Math.max(1, (prevAt - t) * 1000));
-    }
+    prevAt = t;
+    requestAnimationFrame(loop);
     // dt 夹到 0.1 秒：切后台回来时不要一次性推进太多物理。
     const dt = Math.min(0.1, t - lastAt);
     lastAt = t;
@@ -2655,7 +2637,13 @@
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         points: renderer.info.render.points,
-        lines: renderer.info.render.lines
+        lines: renderer.info.render.lines,
+        frame: renderer.info.render.frame,
+        // PUDDING-FORK[F037] 显存侧对象数：几何体/纹理/着色器程序如果持续增长，说明有东西在
+        // 反复创建 GPU 资源，那会同时解释「drawcall 不变但 GPU/合成变慢」。
+        geometries: renderer.info.memory ? renderer.info.memory.geometries : null,
+        textures: renderer.info.memory ? renderer.info.memory.textures : null,
+        programs: renderer.info.programs ? renderer.info.programs.length : null
       } : null;
       window.PuddingLog?.metric('frame_summary', {
         elapsedSec: +( t - stat.at).toFixed(2),
@@ -2699,7 +2687,14 @@
           cssH: renderer.domElement.clientHeight,
           dpr: +(window.devicePixelRatio || 1).toFixed(3),
           pixelRatio: renderer.getPixelRatio()
-        }
+        },
+        // PUDDING-FORK[F037] JS 堆用量：若阶跃时堆开始阶梯式上涨，说明有对象在累积而不是
+        // 单纯算得慢。Chromium 的 performance.memory 精度有限，看趋势即可。
+        jsMem: window.performance && window.performance.memory ? {
+          used: window.performance.memory.usedJSHeapSize,
+          total: window.performance.memory.totalJSHeapSize,
+          limit: window.performance.memory.jsHeapSizeLimit
+        } : null
       });
       stat.at = t;
       stat.frames = 0;
