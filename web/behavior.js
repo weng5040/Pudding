@@ -2564,44 +2564,89 @@
       a.click();
     }
   }
-  // lastAt：上一帧时间；prevAt：上一帧「计划」时间（用于节流累加）。
+  // lastAt：上一帧时间（单档帧率下不再需要 prevAt 之类的计划时间）。
   let lastAt = now();
-  // PUDDING-FORK[F033] Timestamp of the last rendered frame; idle/deep-sleep pacing measures
-  // against it so the target interval stays honest even when a frame runs long.
-  let prevAt = lastAt;
+  // PUDDING-FORK[F039] 单一帧率档位 + 自动 vsync 对齐。
+  // 设计目标：只有一档，但帧率随显示器刷新率自动落在一个「整数倍 vsync」上，
+  // 且永远不低于 MIN_FPS。倍数 n = floor(刷新率 / MIN_FPS)：
+  //   60 Hz → n=1 → 60 fps    90 Hz → n=1 → 90 fps
+  //   120 Hz → n=2 → 60 fps   144 Hz → n=2 → 72 fps
+  //   165 Hz → n=2 → 82.5 fps 240 Hz → n=4 → 60 fps
+  // 取整数倍而不是「固定 60」是因为 60 在 144/240 Hz 上不是 vsync 整数倍，
+  // 会有三分之一的帧被推到下一格，表现为 p95 抖动（实测 23.4 ms vs 理论 16.7 ms）。
+  const MIN_FPS = 60;
+  let vsyncInterval = 1 / 60;        // 刷新周期估计（秒），测出来之前先按 60 Hz
+  let frameInterval = vsyncInterval; // 目标帧间隔 = vsyncInterval × vsyncStride
+  let vsyncStride = 1;               // 每渲染一帧跨过的 vsync 个数（1 = 不跳）
+  const vsyncSamples = [];           // 最近若干次原始 rAF 间隔（秒）
+  let lastRafAt = 0;                 // 上一次 rAF 回调时间（含被跳过的空回调）
+  let vsyncCheckAt = 0;              // 上次重算 stride 的时间（秒）
+  let nextFrameAt = 0;               // 下一帧的截止时间（秒）
+  let lastCacheTrim = 0;             // 上次收缩纹理缓存的时间（秒）
   // PUDDING-FORK[F030] Aggregate frame pacing for the diagnostic log; never IPC per frame.
   // stat：帧率统计累加器（每 10 秒上报一次，见 loop 尾部）。
   // PUDDING-FORK[F036] work 记录每帧三段耗时（update / setHover / render），
   // 用来回答「帧率没变但进程 CPU 涨了 9 倍」到底是 JS 变贵还是渲染后端变贵。
   const stat = { at: lastAt, frames: 0, samples: [], work: [] };
-// loop()：渲染主循环。本构建为 BASELINE（回退 PR #46 及之后的性能优化），
-// 只有一条路径：永远 requestAnimationFrame，跟随显示器刷新率。
-// 上游原版的分档帧率（空闲 60fps / 深睡 40fps + 定时 trim）在此不生效。
+  // loop()：渲染主循环。单一帧率档位：永远走 requestAnimationFrame，按 vsync 整数倍节流，
+  // 目标帧率不低于 MIN_FPS（见上方 F039 注释）。被跳过的 rAF 回调只做一次比较就返回，
+  // 不推进物理、不渲染、不计入帧统计。
   // PUDDING-FORK[F032][F033] 的注释保留在原位，说明为什么不能用 busyUntil 决定帧率。
   function loop() {
-    S.ticks = (S.ticks || 0) + 1;
     if (frozen !== null) {
+      S.ticks = (S.ticks || 0) + 1;
       requestAnimationFrame(loop);
       return;
     }
     const t = now();
+    // PUDDING-FORK[F039] 用原始 rAF 间隔估计刷新率。空回调也会走到这里，所以样本是真实
+    // vsync 周期；只收 2.5–25 ms 的样本，避开卡顿造成的长间隔与计时器抖动。
+    if (lastRafAt > 0) {
+      const rafGap = t - lastRafAt;
+      if (rafGap >= 0.0025 && rafGap <= 0.025) {
+        vsyncSamples.push(rafGap);
+        if (vsyncSamples.length > 30) vsyncSamples.shift();
+      }
+    }
+    lastRafAt = t;
+    // 每秒重算一次跳帧数：skip = floor(刷新率 / MIN_FPS)，取中位数抗抖动。
+    if (vsyncSamples.length >= 8 && t - vsyncCheckAt > 1) {
+      vsyncCheckAt = t;
+      const sortedGap = vsyncSamples.slice().sort((a, b) => a - b);
+      const medianGap = sortedGap[sortedGap.length >> 1];
+      const stride = Math.max(1, Math.floor((1 / medianGap) / MIN_FPS + 1e-6));
+      vsyncInterval = medianGap;
+      frameInterval = medianGap * stride;
+      if (stride !== vsyncStride) {
+        vsyncStride = stride;
+        nextFrameAt = t; // 换了倍数就重新对齐，别让旧 deadline 把下一帧推迟
+      }
+    }
+    // PUDDING-FORK[F039] 节流判定：没到截止时间就直接返回。用「计划时间 + 2 ms 容差」而不是
+    // 「距上次渲染不足一个间隔就跳过」——后者在时间戳抖动时会连续跳两帧，实测掉到 30 fps。
+    if (t + 0.002 < nextFrameAt) {
+      requestAnimationFrame(loop);
+      return;
+    }
+    nextFrameAt = Math.max(nextFrameAt + frameInterval, t - frameInterval);
+    S.ticks = (S.ticks || 0) + 1;
     // PUDDING-FORK[F032] Sleep-only visuals (lying down, Z bubbles) extend busyUntil every
     // frame; they must not keep the renderer awake forever. Real input clears asleep, while
     // scenes and GIF recording still force rAF.
     // deepSleep：真正意义上的「深睡」——睡着、几乎化开、没有小剧场、没在录制。
     // 注意别和 S.busyUntil 混：那个是「还有东西在动」的宽泛标记，空闲小动作也会续期。
     const deepSleep = S.asleep && S.sleep > 0.96 && !S.scene && !S.rec;
-    // PUDDING-FORK[F033] Only recent real input (or GIF recording) earns an uncapped rAF loop;
-    // idle animations still get frames but paced at 60 fps, and deep sleep at 40 fps. Using
-    // busyUntil here would keep a 144 Hz panel at 144 fps, because idle animations extend it.
-    // recent：1.5 秒内有真实输入。只有这种情况才值得满帧。
-    const recent = t - S.lastInput < 1.5;
-    // PUDDING-BASELINE[PR46-REVERT] F032/F033/F054 的分档帧率在本构建里整体回退：恢复上游
-    // 「永远 requestAnimationFrame」的主循环，深睡也不再降频、不再请求宿主 trim 内存。
-    // mode 固定为 rAF，frame_summary 继续上报，便于和之前的分档版本逐字段对比。
+    // PUDDING-FORK[F038] 深睡时把 labelCache 收缩到 32 条，释放长期不用的 GPU 纹理。
+    if (deepSleep && t - lastCacheTrim > 30) {
+      lastCacheTrim = t;
+      try { if (K.trimLabelCache) K.trimLabelCache(32); } catch (_) {}
+    }
+    // PUDDING-FORK[F033] 分档帧率已在 beta.6 回退，F039 起只有一档：永远走 rAF，按 vsync
+    // 整数倍节流。useRaf / mode 保留是为了 frame_summary 的字段结构不变，便于和历史会话
+    // 逐字段对比（busy / rafLoop 恒 true，scheduler 恒 rAF）。
     const useRaf = true;
     let mode = 'rAF';
-    prevAt = t;
+    // prevAt 已随 F033 分档回退移除；单档节流只看 nextFrameAt。
     requestAnimationFrame(loop);
     // dt 夹到 0.1 秒：切后台回来时不要一次性推进太多物理。
     const dt = Math.min(0.1, t - lastAt);
@@ -2651,6 +2696,8 @@
         fps: +(stat.frames / (t - stat.at)).toFixed(2),
         frameP95Ms: +p95.toFixed(2),
         scheduler: mode,
+        // PUDDING-FORK[F039] 自动测出的刷新率、跳帧数与实际目标帧率，用来核对节流是否按预期工作。
+        vsync: { hz: +(1 / vsyncInterval).toFixed(1), stride: vsyncStride, targetFps: +(1 / frameInterval).toFixed(1) },
         // busy 是历史字段名，语义其实是「本窗口走 rAF」；新字段 rafLoop 表达同一件事，
         // deepSleep 与它互斥。读日志时别把 busy 当成「猫在忙」。
         busy: !!useRaf,

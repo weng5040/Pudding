@@ -163,14 +163,26 @@ const K = {};
   //   alpha              画布透明，露出桌面壁纸
   //   premultipliedAlpha 预乘 alpha，与窗口合成器配合更自然，避免边缘发黑
   //   （stencil 与 powerPreference 是 F026 加的性能优化，本构建已回退，见下方 BASELINE 注释）
-  // PUDDING-BASELINE[PR46-REVERT] F026 的三处改动（stencil:false、powerPreference:'low-power'、
-  // DPR 上限 1.5）在本构建里全部回退，回到上游默认的 WebGL 上下文与像素比。
-  const renderer = new THREE.WebGLRenderer({
+  // PUDDING-FORK[F026] 宿主通过初始化脚本下发 window.__PUDDING_RENDERER：
+  //   lowPower —— 用 stencil:false + powerPreference:'low-power'（常驻桌面小挂件不该唤醒独显）
+  //   dprCap   —— 像素比上限（0 表示不设上限）
+  // 默认两项都开。设环境变量 PUDDING_RENDERER=plain 可退回上游默认渲染器做 A/B 对比。
+  const renderCfg = window.__PUDDING_RENDERER || {};
+  const useF026 = renderCfg.lowPower !== false;
+  const dprCap = typeof renderCfg.dprCap === 'number' ? renderCfg.dprCap : 1.5;
+  const renderer = new THREE.WebGLRenderer(useF026 ? {
+    antialias: true,
+    alpha: true,
+    premultipliedAlpha: true,
+    stencil: false,
+    powerPreference: 'low-power'
+  } : {
     antialias: true,
     alpha: true,
     premultipliedAlpha: true
   });
-  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  const dpr = window.devicePixelRatio || 1;
+  renderer.setPixelRatio(dprCap > 0 ? Math.min(dprCap, dpr) : dpr);
   renderer.setClearColor(0, 0);   // 透明清屏（不填黑）
   document.body.appendChild(renderer.domElement);
 
@@ -677,7 +689,47 @@ vec4 mvPosition = mv;`);
   //
   // 统一缓存表 labelCache：键是 "类型:参数"，值是 { tex, aspect }。
   // 同一张纹理只画一次 —— 猫反复按同一个键时不会重复生成画布。
+  // PUDDING-FORK[F038] labelCache 存的是 GPU 纹理：键里含动态气泡文本、键帽名、贴纸种类，
+  // 上游从不淘汰，renderer.info.memory.textures 实测从 0 一路涨到 49。这里改成有上限的
+  // LRU，淘汰时 dispose() 真正释放显存；正在显示的条目每帧查表会被 touch 到队尾，不会误删。
+  const LABEL_CACHE_MAX = 64;
   const labelCache = new Map();
+  function cacheTouch(key) {
+    const entry = labelCache.get(key);
+    if (!entry) return entry;
+    entry.usedAt = performance.now();
+    labelCache.delete(key);
+    labelCache.set(key, entry);
+    return entry;
+  }
+  function cachePut(key, entry) {
+    entry.usedAt = performance.now();
+    labelCache.delete(key);
+    labelCache.set(key, entry);
+    while (labelCache.size > LABEL_CACHE_MAX) {
+      const oldest = labelCache.keys().next().value;
+      const victim = labelCache.get(oldest);
+      labelCache.delete(oldest);
+      if (victim && victim.tex && victim.tex.dispose) victim.tex.dispose();
+    }
+    return entry;
+  }
+  // 诊断用：当前缓存条目数（frame_summary 之外排查纹理增长时用）。
+  K.labelCacheSize = () => labelCache.size;
+  // 深睡时主动收缩到 32 条；5 秒内被查过的条目跳过，避免删掉正在显示的纹理。
+  K.trimLabelCache = (max = 32) => {
+    const nowMs = performance.now();
+    let removed = 0;
+    while (labelCache.size > max) {
+      const oldest = labelCache.keys().next().value;
+      const victim = labelCache.get(oldest);
+      if (victim && nowMs - (victim.usedAt || 0) < 5000) break;
+      labelCache.delete(oldest);
+      if (victim && victim.tex && victim.tex.dispose) victim.tex.dispose();
+      removed += 1;
+    }
+    return removed;
+  };
 
   /**
    * 键帽贴图：白底圆角方块 + 文字，下方带一点投影。
@@ -690,7 +742,7 @@ vec4 mvPosition = mv;`);
   K.labelTexture = (text, style = 'cap') => {
     const key = style + ':' + text;
     if (labelCache.has(key)) {
-      return labelCache.get(key);
+      return cacheTouch(key);
     }
 
     const c = document.createElement('canvas');
@@ -771,7 +823,7 @@ vec4 mvPosition = mv;`);
       tex,
       aspect: c.width / c.height
     };
-    labelCache.set(key, entry);
+    cachePut(key, entry);
     return entry;
   };
 
@@ -790,7 +842,7 @@ vec4 mvPosition = mv;`);
   K.fxTexture = kind => {
     const key = 'fx:' + kind;
     if (labelCache.has(key)) {
-      return labelCache.get(key).tex;
+      return cacheTouch(key).tex;
     }
 
     const c = document.createElement('canvas');
@@ -928,7 +980,7 @@ vec4 mvPosition = mv;`);
     }
 
     const tex = new THREE.CanvasTexture(c);
-    labelCache.set(key, {
+    cachePut(key, {
       tex,
       aspect: 1
     });
@@ -951,7 +1003,7 @@ vec4 mvPosition = mv;`);
   K.bubbleTexture = text => {
     const key = 'bubble:' + text;
     if (labelCache.has(key)) {
-      return labelCache.get(key);
+      return cacheTouch(key);
     }
 
     const c = document.createElement('canvas');
@@ -994,7 +1046,7 @@ vec4 mvPosition = mv;`);
       tex,
       aspect: c.width / c.height
     };
-    labelCache.set(key, entry);
+    cachePut(key, entry);
     return entry;
   };
 
@@ -1010,7 +1062,7 @@ vec4 mvPosition = mv;`);
   K.badgeTexture = (text, kind) => {
     const key = 'badge:' + kind + ':' + text;
     if (labelCache.has(key)) {
-      return labelCache.get(key);
+      return cacheTouch(key);
     }
 
     const c = document.createElement('canvas');
@@ -1069,7 +1121,7 @@ vec4 mvPosition = mv;`);
       tex,
       aspect: 2
     };
-    labelCache.set(key, entry);
+    cachePut(key, entry);
     return entry;
   };
 
