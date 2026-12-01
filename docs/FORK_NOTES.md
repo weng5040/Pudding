@@ -63,10 +63,10 @@
 | F021 | 新增 | 手臂/爪子灰边独立于猫咪白边：`armOutline` 0–2，0 = 完全不绘制手臂与前爪灰色描边 | Pudding 本地需求 m08701 | `web/cat.js`、`web/settings.html`、`win/src/main.rs`、`win/src/store.rs`、`mac/App.swift`、`linux/src/main.js` | 生效中 | 猫咪白边仍控制身体/头部/耳朵/尾巴的白色描边；手臂与前爪的灰色 rim 单独受 `armOutline` 控制 |
 | F022 | 改造 | 猫咪固定在画布水平中轴，镜头以小猫身体中轴为基准，尾巴不参与居中计算 | Pudding 本地需求 m09013 | `web/cat.js`、`web/core.js`、`web/keyboard.js` | 生效中 | `K.cat.home.x = 0`；镜头目标 x = 0.18；键盘初始位置与 `setBoardShift` 的 fallback 同步为 0 |
 | F023 | 新增 | 鼠标固定活动区域：`mouseCat=true` 时鼠标在键盘左侧固定矩形内移动，鼠标区域与键盘之间保留间距；“鼠标区域 + 间距 + 键盘”整体中轴对齐猫咪 | Pudding 本地需求 m09013 | `web/keyboard.js`、`web/behavior.js`、`web/settings.html` | 生效中 | `mouseCat=false` 时只保留键盘并单独居中；鼠标区域宽度 0.56、间距 0.08，鼠标偏移在 bounds 内裁切 |
-| F024 | 改造 | WebView2 启动参数增加后台网络/同步/扩展/着色器缓存精简和 V8 堆上限 48 MB | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `BROWSER_ARGS` | 已回退（v0.0.7-beta.6） | 所有 WebView2 共用同一组参数，避免第二个窗口 `0x8007139F` |
-| F025 | 改造 | 创建 WebView2 后调用 `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)` | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `apply_low_memory` / 各窗口创建点、`win/Cargo.toml` | 已回退（v0.0.7-beta.6） | 旧 WebView2 运行时无 `ICoreWebView2_19` 时静默跳过 |
-| F026 | 改造 | WebGL 渲染器关闭 stencil、使用低功耗 GPU 偏好，像素比上限从 2.0 降到 1.5 | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `web/core.js` | 已回退（v0.0.7-beta.6） | 降低 GPU/渲染缓冲和 DPR 放大后的显存占用 |
-| F027 | 改造 | 深度睡眠时把渲染循环从 rAF 切换为定时器，并调用 `trim_idle_memory` 回收 WebView2 子进程工作集 | Pudding 本地低功耗需求 m09621；参考 qianyiai/KuroCat 的 `win_trim_process_tree_working_set` / `onDeepSleep` | `web/behavior.js`、`win/src/main.rs`、`win/Cargo.toml` | 已回退（v0.0.7-beta.6） | 具体定时器间隔已由 F033 接管（空闲 60 fps / 深睡 40 fps），本条的 55/85 ms 是历史值；trim 每 30 秒最多一次，避免和渲染抢占 |
+| F024 | 改造 | WebView2 启动参数增加后台网络/同步/扩展/着色器缓存精简和 V8 堆上限 **128 MB** | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat；上限值经二分修正 m14349 | `win/src/main.rs` 的 `V8_HEAP_MB`、`BACKGROUND_TRIMS`、`browser_args` | 生效中（v0.0.7-beta.7 起） | 所有 WebView2 共用同一组参数，避免第二个窗口 `0x8007139F`；**堆上限原为 48 MB，低于页面实际 live set（约 45 MB total / 20 MB used），V8 反复触发 major GC，渲染进程 CPU 从约 30% 跳到 250–390%，帧率与 drawcall 不变。二分实测 48 MB 与 64 MB 必现、96 MB 与 128 MB 不出现，故取 128 MB**；可用 `PUDDING_HEAP_MB` 覆盖 |
+| F025 | 改造 | 创建 WebView2 后调用 `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)` | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `win/src/main.rs` 的 `apply_low_memory` / 各窗口创建点、`win/Cargo.toml` | 生效中（v0.0.7-beta.7 起） | 旧 WebView2 运行时无 `ICoreWebView2_19` 时静默跳过；单项二分跑 14 分钟无 CPU 阶跃，不是元凶 |
+| F026 | 改造 | WebGL 渲染器关闭 stencil、使用低功耗 GPU 偏好，像素比上限从 2.0 降到 1.5 | Pudding 本地轻量化需求 m09491；参考 qianyiai/KuroCat | `web/core.js` | 生效中（v0.0.7-beta.7 起） | 降低 GPU/渲染缓冲和 DPR 放大后的显存占用；单项二分跑 13.5 分钟无 CPU 阶跃，不是元凶；宿主通过 `window.__PUDDING_RENDERER` 下发开关，设 `PUDDING_RENDERER=plain` 可退回上游默认做 A/B |
+| F027 | 改造 | 工作集 trim：前端深睡时调 `trim_idle_memory`，宿主另有 `start_idle_trim` 每 30 秒主动 trim 一次 | Pudding 本地低功耗需求 m09621；参考 qianyiai/KuroCat 的 `win_trim_process_tree_working_set` / `onDeepSleep` | `web/behavior.js`、`win/src/main.rs`、`win/Cargo.toml` | 生效中（v0.0.7-beta.7 起） | 定时器间隔由 F033 接管（空闲 60 fps / 深睡 40 fps），本条的 55/85 ms 是历史值；**原实现只在深睡分支调用，基线帧率永远 rAF 时永不触发，故补 `start_idle_trim` 宿主驱动**；`trim_process_tree_working_set` 内部 30 秒节流；单项二分跑 12.5 分钟无 CPU 阶跃，不是元凶 |
 | F028 | 新增 | 本地诊断日志 M1：`off` / `standard` / `diagnostic` 三档，按会话写 `manifest.json` 与分类 JSONL，后台有界队列、批量 flush、4 MB 轮换 | Pudding 本地诊断需求 m10099 | `win/src/logging.rs`、`win/src/main.rs`、`docs/LOGGING_DESIGN.md`、`CHANGELOG.md` | 生效中 | 默认 `off`；旧 `log.txt`/`status.txt` 保留；M2–M4 继续补 perf/web/UI |
 | F029 | 新增 | 本地诊断日志 M2：按 Job Object 枚举 WebView2 子进程，定时采样 PID/角色/Working Set/Private Bytes/CPU/句柄，并记录 `trim_idle_memory` 的回收数量 | Pudding 本地诊断需求 m10099 | `win/src/perf.rs`、`win/src/main.rs`、`win/src/logging.rs`、`CHANGELOG.md` | 生效中 | 标准模式 30 秒一次，诊断模式 5 秒一次；采样线程只向有界日志队列投递，不阻塞 UI |
 | F030 | 新增 | 本地诊断日志 M3：前端错误、未处理 Promise、console.error、WebGL context lost、long task、可见性与帧/睡眠/调度指标批量上报 `web.jsonl` / `crash.jsonl` / `perf.jsonl` | Pudding 本地诊断需求 m10099 | `web/logging.js`、`web/behavior.js`、`win/src/logging.rs`、四个 HTML | 生效中 | 前端队列上限 32/2 秒批量发送；日志关闭时后端直接丢弃，不改变页面行为 |
@@ -77,27 +77,44 @@
 | F035 | 新增 | 诊断上报补渲染后端与窗口状态：`frame_summary` 增加 `gpu`（`UNMASKED_VENDOR_WEBGL` / `UNMASKED_RENDERER_WEBGL`、上下文丢失次数与状态、上下文属性）、`visibility`（`visibilityState` / `hidden` / `hasFocus`）、`viewport`（绘制缓冲尺寸、CSS 尺寸、DPR、`getPixelRatio()`），并把 `busy` 的同义字段补为 `rafLoop` | Pudding 日志实测 m12678：渲染进程 CPU 在启动约 11 分钟后从 ~25% 阶跃到 250–350%，同期 GPU 进程 CPU 归零、drawcall 与三角形不变，需区分「GPU 降级」与「窗口不可见」 | `web/core.js`（`K.gpu`）、`web/behavior.js`（`frame_summary`） | 生效中 | 适配器名在降级后可能变化，因此不缓存，每次上报重新读；`K` 是 `core.js` 顶层的 `const` 词法绑定，`window.K` 为 `undefined`，调试时直接写 `K` 而不是 `window.K`；`webglcontextlost` 只累加计数，不改变渲染行为 |
 
 | F036 | 新增 | 面板每分钟采一次渲染探针：DevTools `Performance.getMetrics`（`ScriptDuration` / `TaskDuration` / `LayoutDuration` / `RecalcStyleDuration` / `ProcessTime` / `ThreadTime` / `JSHeapUsedSize` 等 36 项）、`Runtime.getHeapUsage`、`Memory.getDOMCounters`，写入 `perf.jsonl` 的 `renderer_probe` 事件；同时 `frame_summary` 增加 `workMs.update/hover/render` 三段每帧耗时。另尝试过一次 `SystemInfo.getInfo`，失败时记 `system_info_unavailable` 一条 | Pudding 日志实测 m12837：渲染进程 CPU 在启动约 10 分钟后涨 9 倍，而帧率、drawcall、三角形数全程不变，需要区分「JS 变贵」还是「合成/光栅线程变贵」 | `win/src/main.rs`（`cdp_call`、`metrics_to_map`、`renderer_probe`、`start_renderer_probes`）、`web/behavior.js`（`stat.work`、`workMs`） | 生效中 | `SystemInfo.getInfo` 是**浏览器级** DevTools 域，WebView2 只暴露页面 target，实测返回 `参数错误 (0x80070057)`，故不作为数据来源；`Performance.getMetrics` 必须先 `Performance.enable`，否则返回空数组；WebView2 回传的是 result 对象本身而非 `{id,result}` 信封，两种形状都兼容；首次采样延迟 10 秒，之后每 60 秒一次，累计值原样记录、由读日志方算差分 |
-| F037 | 新增 | 「GPU 合成掉到 CPU」全套观测点：① 浏览器参数追加 `--disable-features=...CalculateNativeWinOcclusion`、`--disable-backgrounding-occluded-windows`、`--disable-renderer-backgrounding`、`--disable-background-timer-throttling`，并追加 Chromium 自身日志 `--enable-logging=file --v=1 --log-file=<session>/chrome.log`（`=file` 不能省，GUI 进程没有 stderr，普通 `--enable-logging` 会 `AllocConsole` 弹黑框）；② `perf.jsonl` 的每个进程新增 `threadCount`（Toolhelp32 遍历）；③ `window.jsonl` 每 30 秒一条 `window_probe`（`visible` / `minimized` / `focused` / `rect` / `winVisible` / `iconic` / `winRect` / `dwmCloaked`）；④ `renderer_probe` 增加 `Page.getLayoutMetrics`；⑤ `frame_summary` 的 `renderer` 增加 `frame` / `geometries` / `textures` / `programs`，并新增 `jsMem`；⑥ `web.jsonl` 记录 `focus` / `blur` / `pageshow` / `pagehide` / `resize` 时间线；⑦ 启动时记一条 `browser_args` 记录本次实际参数；⑧ 用 `ICoreWebView2::BrowserProcessId` 记住浏览器进程号，`perf.rs` 用 Toolhelp 快照按父子关系补全进程树（提权启动时 WebView2 的父进程会变成 `explorer.exe`，Job Object 里只剩主进程） | Pudding 日志实测 m13336：beta.5 两个会话都在启动 10–15 分钟后出现渲染进程 CPU 阶跃，`ProcessTime − ThreadTime` 从 2.7% 涨到 86.6%，与 `--disable-gpu-compositing` 对照组的特征重合、与 `--disable-gpu` 全软件组不符，怀疑 Windows 遮挡计算误判导致合成器退回软件 | `win/src/main.rs`（`BROWSER_FEATURE_SWITCHES`、`browser_args`、`window_probe`、`start_window_probes`）、`win/src/perf.rs`（`thread_counts`）、`win/src/logging.rs`（`session_dir`）、`web/behavior.js`、`web/logging.js` | 生效中 | 浏览器参数必须同一次启动内所有 webview 完全一致，否则 Windows 会以 `0x8007139F` 拒绝后续窗口；可用环境变量 `PUDDING_BROWSER_EXTRA` 免重编译追加参数做 A/B；`chrome.log` 仅在诊断日志模式下生成，体积可能较大 |
+| F037 | 新增 | 「GPU 合成掉到 CPU」全套观测点：① 浏览器参数追加 `--disable-features=...CalculateNativeWinOcclusion`、`--disable-backgrounding-occluded-windows`、`--disable-renderer-backgrounding`、`--disable-background-timer-throttling`（这些已在 v0.0.7-beta.6 回退），并可选追加 Chromium 自身日志 `--enable-logging=file --v=1 --log-file=<session>/chrome.log`（**默认关闭**，需设 `PUDDING_CHROME_LOG=1`；`=file` 对 Chrome 够用但对 WebView2 不够，`msedgewebview2.exe` 见到任何形式的 `--enable-logging` 都会 `AllocConsole` 弹黑框）；② `perf.jsonl` 的每个进程新增 `threadCount`（Toolhelp32 遍历）；③ `window.jsonl` 每 30 秒一条 `window_probe`（`visible` / `minimized` / `focused` / `rect` / `winVisible` / `iconic` / `winRect` / `dwmCloaked`）；④ `renderer_probe` 增加 `Page.getLayoutMetrics`；⑤ `frame_summary` 的 `renderer` 增加 `frame` / `geometries` / `textures` / `programs`，并新增 `jsMem`；⑥ `web.jsonl` 记录 `focus` / `blur` / `pageshow` / `pagehide` / `resize` 时间线；⑦ 启动时记一条 `browser_args` 记录本次实际参数；⑧ 用 `ICoreWebView2::BrowserProcessId` 记住浏览器进程号，`perf.rs` 用 Toolhelp 快照按父子关系补全进程树（提权启动时 WebView2 的父进程会变成 `explorer.exe`，Job Object 里只剩主进程） | Pudding 日志实测 m13336：beta.5 两个会话都在启动 10–15 分钟后出现渲染进程 CPU 阶跃，`ProcessTime − ThreadTime` 从 2.7% 涨到 86.6%，与 `--disable-gpu-compositing` 对照组的特征重合、与 `--disable-gpu` 全软件组不符，怀疑 Windows 遮挡计算误判导致合成器退回软件 | `win/src/main.rs`（`BROWSER_FEATURE_SWITCHES`、`browser_args`、`window_probe`、`start_window_probes`）、`win/src/perf.rs`（`thread_counts`）、`win/src/logging.rs`（`session_dir`）、`web/behavior.js`、`web/logging.js` | 生效中 | 浏览器参数必须同一次启动内所有 webview 完全一致，否则 Windows 会以 `0x8007139F` 拒绝后续窗口；可用环境变量 `PUDDING_BROWSER_EXTRA` 免重编译追加参数做 A/B；`chrome.log` 默认不生成，需 `PUDDING_CHROME_LOG=1` 才开启（避免 WebView2 弹黑框） |
+| F038 | 新增 | ① 主循环加帧率节流：rAF 回调按「计划时间 + 2 ms 容差」判定，多余的帧直接 return，不推进物理、不渲染、不计入帧统计（上限值本身已由 F039 改为 vsync 整数倍）；② `labelCache` 改成有上限的 LRU（64 条），淘汰时 `tex.dispose()` 释放 GPU 纹理，深睡时收缩到 32 条 | 对照 KuroCat：它用 `--max-old-space-size=40` 仍能保持低 CPU，靠的是 60 fps 硬封顶 + 完整纹理回收链；Pudding 的 `renderer.info.memory.textures` 实测从 0 单调涨到 49，而 `web/core.js` 的 `labelCache` 是无界 Map，键里含动态气泡文本与键帽名 | `web/behavior.js`（`loop`）、`web/core.js`（`labelCache`、`cacheTouch`、`cachePut`、`K.trimLabelCache`） | 生效中（帧率部分已被 F039 取代） | 帧率判定不能用「距上次渲染不足 1/60 就跳过」——60 Hz 屏上时间戳抖动会连续跳两帧、掉到 30 fps，必须用 deadline + 容差；LRU 淘汰只 dispose 超过 5 秒未访问的条目，正在显示的纹理每帧查表会被 touch 到队尾 |
+| F039 | 新增 | 单一帧率档位 + 自动 vsync 对齐：用原始 rAF 间隔的 30 样本中位数估计刷新率，每秒重算一次倍数 `stride = max(1, floor(刷新率 / MIN_FPS))`（`MIN_FPS = 60`），目标帧间隔 = 刷新周期 × stride，按 deadline + 2 ms 容差节流；`frame_summary` 增加 `vsync`（`hz` / `stride` / `targetFps`）。实测 144 Hz 屏 → `hz 144.9`、`stride 2`、`targetFps 72.5`，实测 fps 69.95–72.05、`frameP95Ms` 14.0（固定 60 fps 时是 23.4） | 用户要求「只保留一个帧率档位，但最低不低于 60 fps」。固定 60 fps 在 144/240 Hz 上不是 vsync 整数倍，约三分之一的帧被推到下一格，p95 从 16.7 ms 恶化到 23.4 ms | `web/behavior.js`（`MIN_FPS` / `vsyncInterval` / `frameInterval` / `vsyncStride` / `vsyncSamples` / `loop`） | 生效中 | 倍数必须向下取整（`floor`）而不是四舍五入，否则 165 Hz 会算出 3 倍（55 fps）跌破下限；`stride` 变化时要把 `nextFrameAt` 重置为当前时刻，否则旧 deadline 会把下一帧推迟一整格；rAF 采样只收 2.5–25 ms 的间隔，避开卡顿与计时器抖动；被跳过的回调仍要更新 `lastRafAt`，否则采样会把「跳过的帧」算成一次长间隔 |
 
-## 3.1 性能优化回退：`BASELINE[PR46-REVERT]`
+## 3.1 渲染进程 CPU 阶跃的二分结论
 
-用途与结论：把「渲染进程 CPU 阶跃（此前误称为『GPU 掉到 CPU』）」二分定位到具体改动。本地对照构建跑满 14 分 29 秒，渲染进程 CPU 中位 58%、峰值 101%、无阶跃；含全部优化的版本在启动 10–15 分钟后涨到 250–390%。据此判定这批优化是唯一与阶跃同步引入的改动，**自 `v0.0.7-beta.6` 起正式回退**，内存优化后续逐项重新引入并单独验证。
+现象：v0.0.7-beta.1 到 beta.5 的每一个诊断日志会话，都在启动 10–15 分钟后出现渲染进程 CPU 阶跃（约 30% → 250–390% 单核），而 fps、drawcall、三角形数、GPU 适配器全程不变。v0.0.7-beta.6 回退 PR #46 的全部性能优化后，跑满 23–27 分钟无阶跃，确认元凶在这批优化里。
 
-保留全部观测点（F028–F031 / F035 / F036 / F037），仅关闭性能优化：
+二分方法：把四项优化做成运行期开关 `PUDDING_BISECT`（逗号列表，未设置即基线），一次编译、每次重启换组合，实跑 7–25 分钟看是否出现阶跃。
 
-| 台账 | 关闭的内容 | 当前状态 |
-|---|---|---|
-| F024 | `--disable-background-networking` / `--disable-sync` / `--disable-extensions` / `--disable-gpu-shader-disk-cache` / `Translate,BackForwardCache,MediaRouter,OptimizationHints` / 48MB 堆上限 | 已移除，回到 KeyCat 原始参数 |
-| F037（参数部分） | `CalculateNativeWinOcclusion` / `--disable-backgrounding-occluded-windows` / `--disable-renderer-backgrounding` / `--disable-background-timer-throttling` | 已移除（同属性能/行为干预） |
-| F025 | `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)` | `apply_low_memory` 变为空函数 |
-| F026 | `stencil:false` / `powerPreference:'low-power'` / DPR 上限 1.5 | 回到上游默认（`devicePixelRatio` 原样） |
-| F027 | 深睡工作集 trim | `trim_idle_memory` 只记 `{"trimmed":0,"disabled":"baseline"}` |
-| F032 / F033 / F054 | 分档帧率（空闲 60 / 深睡 40 fps） | 恢复永远 `requestAnimationFrame` |
+| 组合 | 会话 | 时长 | 结果 |
+|---|---|---|---|
+| `F024,F025,F026,F027` | `session-20261201-072124-4628` | 7 分 10 秒 | 阶跃（30% → 244%） |
+| `F027` | `session-20261201-073335-29880` | 12.5 分 | 无阶跃 |
+| `F024` | `session-20261201-074621-27288` | 8.5 分 | 阶跃（30% → 322%） |
+| `F026` | `session-20261201-080000-20472` | 13.5 分 | 无阶跃 |
+| `F025` | `session-20261201-081347-31984` | 14.4 分 | 无阶跃 |
+| `F025,F026,F027` | `session-20261201-082827-34288` | 15.3 分 | 无阶跃 |
+| `F024a`（精简参数，不含堆上限） | `session-20261201-084552-34272` | 15.4 分 | 无阶跃 |
+| `F024b`（只有 `--js-flags=--max-old-space-size=48`） | `session-20261201-090132-34296` | 8.8 分 | 阶跃（30% → 285%） |
 
-**保留不动**：F028–F031 日志系统、F029 进程树采样（含 Job Object 与浏览器进程树兜底）、F030 `frame_summary`、F035 `gpu`/`visibility`/`viewport`、F036 `renderer_probe`/`workMs`、F037 的 `chrome.log` / `threadCount` / `window_probe` / `Page.getLayoutMetrics` / `jsMem` / 窗口事件时间线。
+结论：**元凶是 F024 里的 V8 堆上限 48 MB**，与后台参数精简无关，与 F025/F026/F027 均无关。
 
-标记规范：源码里用 `PUDDING-BASELINE[PR46-REVERT]` 注释标出每处关闭点。要重新引入某项优化时，搜索该标记即可定位；重新引入后把对应行的「当前状态」改回「生效中」，并在 `CHANGELOG.md` 记一条。
+机制：页面实际 live set 约 45 MB `total` / 20 MB `used`，48 MB 上限低于这个水位，V8 反复触发 major GC。日志里能直接看到阶跃瞬间堆从 46.1 MB 掉到 39.6 MB、`used` 从 21.5 MB 掉到 11.6 MB，此后 `used` 长期压在 10–11 MB 而渲染进程 CPU 保持在 250–300%。帧率不掉是因为 Chromium 把光栅拆到多条线程并行，属于「静默烧电」而非卡顿。
 
+阈值扫描（`PUDDING_HEAP_MB` 覆盖上限）：
+
+| 上限 | `jsMem.limit` | 时长 | 结果 |
+|---|---|---|---|
+| 48 MB | 150 MB | 8.8 分 | 阶跃 |
+| 64 MB | 160 MB | 7 分 | 阶跃 |
+| 96 MB | 192 MB | 15.3 分 | 无阶跃 |
+| 128 MB | 352 MB | 15.4 分 | 无阶跃 |
+| 256 MB | 352 MB | 25.4 分 | 无阶跃 |
+
+修复：`V8_HEAP_MB` 从 48 改为 **128**，其余三项优化全部保留。终验（四项全开 + 128 MB）跑 25.4 分钟无阶跃，渲染进程 CPU 中位 31.9%、峰值 44.4%，工作集中位 92.5 MB（基线 165 MB，内存收益保留）。
+
+保留全部观测点（F028–F031 / F035 / F036 / F037）。源码里不再有 `PUDDING-BISECT` 开关；`PUDDING_HEAP_MB`（堆上限）与 `PUDDING_RENDERER=plain`（退回上游渲染器）保留为 A/B 用的逃生口。
 ## 4. 上游功能清单（v1.3.2 基线）
 
 | 功能 | 上游 v1.3.2 | Pudding 当前 | 备注 |

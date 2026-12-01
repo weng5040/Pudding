@@ -6,6 +6,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- 主循环改为单一帧率档位 + 自动 vsync 对齐（台账 F039）：用原始 rAF 间隔估计刷新率，每秒重算倍数 `stride = max(1, floor(刷新率 / 60))`，按「刷新周期 × stride」节流，保证帧率不低于 60 fps。144 Hz → 72 fps、120 Hz → 60 fps、90 Hz → 90 fps、240 Hz → 60 fps；`frame_summary` 增加 `vsync`（`hz` / `stride` / `targetFps`）
+- 固定 60 fps 在 144 / 240 Hz 屏上不是 vsync 整数倍，约三分之一的帧被推到下一格，`frameP95Ms` 从 16.7 ms 恶化到 23.4 ms；改按整数倍节流后实测 144 Hz 屏为 72 fps、p95 14.0 ms（台账 F039）
+- `labelCache` 改为有上限的 LRU（64 条，深睡收缩到 32 条），淘汰时 `tex.dispose()` 释放 GPU 纹理（台账 F038）
+
+### Fixed
+
+- `chrome.log` 改为按需开启（`PUDDING_CHROME_LOG=1`）：WebView2 的浏览器进程只要见到任何形式的 `--enable-logging` 都会分配控制台，`=file` 只决定同时写文件、挡不住黑框，因此默认不再传该参数
+- **渲染进程 CPU 阶跃的元凶已定位并修复**：V8 堆上限 `--max-old-space-size=48` 低于页面实际 live set（约 45 MB `total` / 20 MB `used`），V8 反复触发 major GC，渲染进程 CPU 从约 30% 涨到 250–390%，而 fps、drawcall、三角形数、GPU 适配器全程不变。上限从 48 MB 提到 128 MB（`V8_HEAP_MB`，可用 `PUDDING_HEAP_MB` 覆盖）。按「堆上限 ≥ 3 × `jsMem.used` 的 p99」这条硬规则，实测 p99 为 38.1 MB，128 MB 是安全下限；64 MB / 48 MB 两档放弃。四小时长跑复核：渲染进程 CPU 中位 17.3%、峰值 47.7%，无阶跃，`jsMem.used` 峰值 41.8 MB
+- 诊断日志的 JSONL 写入存在刷新时机缺陷：`writer_loop` 只在 `recv_timeout` 超时分支检查 `FLUSH_INTERVAL`，事件密集时 `BufWriter` 长时间不落盘，表现为 `perf.jsonl` / `app.jsonl` 为 0 字节或文件消失。改为每轮循环结束都检查一次刷新间隔
+
+### Changed
+
+- 重新引入 PR #46 的内存优化（台账 F024 / F025 / F026 / F027），帧率相关（F032 / F033 的三档分档）仍保持回退，由 F039 的单一档位 + vsync 整数倍节流取代。二分实测：48 MB 与 64 MB 必现阶跃，96 MB 与 128 MB 不出现；四项全开 + 128 MB 跑 25.4 分钟无阶跃，渲染进程 CPU 中位 31.9%、峰值 44.4%，工作集中位 92.5 MB（基线 165 MB）
+- F027 新增宿主侧 `start_idle_trim`：原实现只在深睡分支调用 `trim_idle_memory`，基线帧率永远是 rAF 时该路径永不触发，改为宿主每 30 秒主动 trim 一次
+- F026 的渲染器开关从 `window.__PUDDING_BISECT` 改为 `window.__PUDDING_RENDERER`，保留 `PUDDING_RENDERER=plain` 作为退回上游渲染器的 A/B 逃生口
+
 ## [0.0.7-beta.6] - 2026-12-01
 
 ### Changed

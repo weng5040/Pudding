@@ -49,7 +49,7 @@ const CUSTOM: &str = "custom";
 /// defaults, plus letting the purr (Web Audio) start without a click on the page.
 ///
 /// PUDDING-BASELINE[PR46-REVERT] Performance tuning is stripped back to the original KeyCat
-/// arguments so the renderer CPU jump can be bisected against a clean baseline. Removed here:
+/// arguments and frame pacing were removed for a clean baseline while the renderer CPU jump was
 /// F024's background-work trims (`Translate,BackForwardCache,MediaRouter,OptimizationHints`,
 /// `--disable-background-networking`, `--disable-sync`, `--disable-extensions`,
 /// `--disable-gpu-shader-disk-cache`) and its 48 MB V8 heap cap; F037's occlusion/backgrounding
@@ -59,6 +59,16 @@ const CUSTOM: &str = "custom";
 /// rejects later windows with 0x8007139F.
 const BROWSER_FEATURE_SWITCHES: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
+/// PUDDING-FORK[F024] V8 old-space cap. F024 originally shipped 48 MB, which is below what this
+/// page actually keeps live (~45 MB of `total` heap with ~20 MB used), so V8 ran major GCs back to
+/// back once the cap was reached: renderer CPU jumped from ~30% to 250–390% and stayed there while
+/// frame rate, drawcalls and geometry were unchanged. 128 MB leaves headroom while still being a
+/// quarter of Chromium's default.
+const V8_HEAP_MB: u32 = 128;
+
+/// PUDDING-FORK[F024] Background-work trims, restored after the heap-cap bisect cleared them.
+const BACKGROUND_TRIMS: &str = " --disable-background-networking --disable-sync --disable-extensions --disable-gpu-shader-disk-cache";
+
 /// PUDDING-FORK[F037] Build the per-webview browser arguments. Two things are appended at runtime:
 /// Chromium's own verbose log, so a GPU->software fallback leaves a reason in `chrome.log` next to
 /// `perf.jsonl`; and an optional `PUDDING_BROWSER_EXTRA` escape hatch so a mitigation flag can be
@@ -66,11 +76,29 @@ const BROWSER_FEATURE_SWITCHES: &str = "--disable-features=msWebOOUI,msPdfOOUI,m
 /// or Windows refuses the later windows with 0x8007139F.
 fn browser_args() -> String {
     let mut args = String::from(BROWSER_FEATURE_SWITCHES);
-    if let Some(dir) = logging::session_dir() {
+    // `--disable-features` may only appear once per launch (Chromium keeps the last occurrence),
+    // so the extra feature names are merged into the existing switch instead of being appended.
+    args = args.replacen(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,BackForwardCache,MediaRouter,OptimizationHints",
+        1,
+    );
+    args.push_str(BACKGROUND_TRIMS);
+    let heap_mb = std::env::var("PUDDING_HEAP_MB")
+        .ok()
+        .and_then(|value| value.trim().parse::<u32>().ok())
+        .filter(|value| *value >= 8)
+        .unwrap_or(V8_HEAP_MB);
+    args.push_str(&format!(" --js-flags=--max-old-space-size={heap_mb}"));
+    // PUDDING-FORK[F037] `chrome.log` is opt-in via `PUDDING_CHROME_LOG=1`.
+    //
+    // `--enable-logging=file` is enough to keep Chrome from allocating a console, but not enough
+    // for WebView2: `msedgewebview2.exe` calls AllocConsole() for its stderr as soon as it sees
+    // `--enable-logging` in any form, so `=file` only adds the file and still leaves a black
+    // console window next to the cat. Since the log is a debugging aid, not something a normal
+    // run needs, it stays off unless asked for.
+    if let Some(dir) = chrome_log_dir() {
         let log = dir.join("chrome.log");
-        // PUDDING-FORK[F037] `=file` matters: plain `--enable-logging` also sends the browser
-        // process's stderr to a console, and a GUI app has none, so Windows pops a black console
-        // window next to the cat. `=file` keeps the log and drops the console.
         args.push_str(" --enable-logging=file --v=1");
         args.push_str(&format!(" --log-file={}", log.display()));
     }
@@ -84,14 +112,44 @@ fn browser_args() -> String {
     args
 }
 
+/// PUDDING-FORK[F037] Where `chrome.log` should go, or `None` when Chromium logging is off.
+///
+/// Chromium logging is opt-in: set `PUDDING_CHROME_LOG=1` in the environment before launching.
+/// Anything else (unset, `0`, empty) keeps it off, because a WebView2 browser process always
+/// allocates a console window for its stderr when logging is on, and a desktop pet should not
+/// open a black console next to itself.
+fn chrome_log_dir() -> Option<std::path::PathBuf> {
+    let wanted = std::env::var("PUDDING_CHROME_LOG")
+        .map(|value| {
+            let value = value.trim().to_ascii_lowercase();
+            value == "1" || value == "true" || value == "yes" || value == "on"
+        })
+        .unwrap_or(false);
+    if !wanted {
+        return None;
+    }
+    logging::session_dir()
+}
+
 /// PUDDING-FORK[F025] Ask WebView2 for its official low-memory target level. This tells
 /// Chromium/V8/Blink/Skia to shed idle caches more aggressively; older WebView2 runtimes
 /// simply do not expose ICoreWebView2_19, in which case this is a no-op.
-/// PUDDING-BASELINE[PR46-REVERT] F025's `SetMemoryUsageTargetLevel(LOW)` is disabled for the
-/// baseline build: it asks Chromium to drop caches aggressively, which is itself a suspect for
-/// the renderer CPU jump. The call sites stay so reverting this is a one-line change.
 #[cfg(windows)]
-fn apply_low_memory(_window: &WebviewWindow) {}
+fn apply_low_memory(window: &WebviewWindow) {
+    let _ = window.with_webview(|webview| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        };
+        use windows_core::Interface;
+        unsafe {
+            if let Ok(core) = webview.controller().CoreWebView2() {
+                if let Ok(wv19) = core.cast::<ICoreWebView2_19>() {
+                    let _ = wv19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+                }
+            }
+        }
+    });
+}
 
 #[cfg(not(windows))]
 fn apply_low_memory(_window: &WebviewWindow) {}
@@ -451,14 +509,34 @@ fn setup_job_object() {
     }
 }
 
+/// PUDDING-FORK[F027] Periodic trim driver. The frontend only calls `trim_idle_memory` when the cat
+/// reaches deep sleep, and with the current frame pacing that path is rare, so the host also trims
+/// on its own every 30 s. The 30 s throttle inside `trim_process_tree_working_set` keeps the two
+/// sources from fighting each other.
+fn start_idle_trim() {
+    std::thread::spawn(move || {
+        // Give the renderer time to finish its first paint before the first trim.
+        std::thread::sleep(std::time::Duration::from_secs(15));
+        loop {
+            let trimmed = trim_process_tree_working_set(false);
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Perf,
+                "trim_idle_memory",
+                json!({ "trimmed": trimmed, "source": "host" }),
+            );
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+    });
+}
+
 /// PUDDING-FORK[F027] Ask Windows to return cold WebView2 pages to the OS. This is the same
 /// working-set trim KuroCat performs when its cat enters deep sleep; the 30 s throttle keeps it
 /// from fighting the renderer while the cat is still waking up.
 ///
-/// PUDDING-BASELINE[PR46-REVERT] v0.0.7-beta.6 起 `trim_idle_memory` 不再调用它，函数保留供后续
-/// 逐项重新引入内存优化时复用；`allow(dead_code)` 只为压掉“never used”告警。
+/// PUDDING-FORK[F027] Reachable from two call sites: the frontend's
+/// deep-sleep hook and the host's own 30 s driver in `start_idle_trim`.
 #[cfg(windows)]
-#[allow(dead_code)]
 fn trim_process_tree_working_set(force: bool) -> usize {
     use std::sync::atomic::AtomicU64;
     use windows_sys::Win32::Foundation::CloseHandle;
@@ -515,12 +593,15 @@ fn trim_process_tree_working_set(_force: bool) -> usize {
 #[tauri::command]
 async fn trim_idle_memory() {
     #[cfg(windows)]
-    logging::log_event(
-        LogLevel::Info,
-        LogCategory::Perf,
-        "trim_idle_memory",
-        json!({ "trimmed": 0, "disabled": "baseline" }),
-    );
+    {
+        let trimmed = trim_process_tree_working_set(true);
+        logging::log_event(
+            LogLevel::Info,
+            LogCategory::Perf,
+            "trim_idle_memory",
+            json!({ "trimmed": trimmed }),
+        );
+    }
 }
 
 /// Frontend batches already-aggregated events here. This is deliberately fire-and-forget:
@@ -547,6 +628,19 @@ const BRIDGE: &str = r#"(() => {
   window.webkit = { messageHandlers: { cat: handler('cat'), settings: handler('settings'), stats: handler('stats'), custom: handler('custom') } };
   window.addEventListener('contextmenu', event => event.preventDefault());
 })();"#;
+
+/// PUDDING-FORK[F026] The page cannot read environment variables, so the renderer switches are
+/// handed over through the initialisation script as `window.__PUDDING_RENDERER`. `web/core.js`
+/// reads `lowPower` (F026's `stencil:false` + `powerPreference:'low-power'`) and `dprCap` (the
+/// pixel-ratio ceiling). Both are on by default now that the bisect cleared them; setting
+/// `PUDDING_RENDERER=plain` restores the upstream renderer for an A/B run without a rebuild.
+fn bridge_script() -> String {
+    let plain = std::env::var("PUDDING_RENDERER")
+        .map(|value| value.trim().eq_ignore_ascii_case("plain"))
+        .unwrap_or(false);
+    let renderer = json!({ "lowPower": !plain, "dprCap": if plain { 0.0 } else { 1.5 } });
+    format!("window.__PUDDING_RENDERER = {};\n{}", renderer, BRIDGE)
+}
 
 // MARK: State
 
@@ -993,7 +1087,7 @@ fn create_panel(app: &AppHandle, label: &'static str) -> tauri::Result<()> {
         .focusable(false)
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .additional_browser_args(&browser_args())
-        .initialization_script(BRIDGE)
+        .initialization_script(bridge_script())
         .on_page_load(move |window, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 on_page_ready(window.app_handle(), label);
@@ -2039,7 +2133,7 @@ fn open_settings(app: &AppHandle) {
         .visible(false)
         .center()
         .additional_browser_args(&browser_args())
-        .initialization_script(BRIDGE)
+        .initialization_script(bridge_script())
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 push_settings_state(window.app_handle());
@@ -2121,7 +2215,7 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
         .visible(false)
         .center()
         .additional_browser_args(&browser_args())
-        .initialization_script(BRIDGE)
+        .initialization_script(bridge_script())
         .on_page_load(move |window, payload| {
             match payload.event() {
                 PageLoadEvent::Started => log("custom page started"),
@@ -2169,7 +2263,7 @@ fn open_stats(app: &AppHandle) {
         .visible(false)
         .center()
         .additional_browser_args(&browser_args())
-        .initialization_script(BRIDGE)
+        .initialization_script(bridge_script())
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 refresh_stats(window.app_handle());
@@ -2521,7 +2615,13 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         LogLevel::Info,
         LogCategory::App,
         "browser_args",
-        json!({ "args": browser_args() }),
+        json!({
+            "args": browser_args(),
+            "heapMb": std::env::var("PUDDING_HEAP_MB").unwrap_or_else(|_| V8_HEAP_MB.to_string()),
+            "rendererPlain": std::env::var("PUDDING_RENDERER")
+                .map(|value| value.trim().eq_ignore_ascii_case("plain"))
+                .unwrap_or(false),
+        }),
     );
     perf::start(app.clone());
     app.manage(Mutex::new(Host {
@@ -2555,6 +2655,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     }
     start_renderer_probes(app);
     start_window_probes(app);
+    start_idle_trim();
     TrayIconBuilder::with_id(TRAY)
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("Pudding")

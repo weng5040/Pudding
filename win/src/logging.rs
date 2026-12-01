@@ -514,20 +514,19 @@ fn writer_loop(rx: Receiver<PendingRecord>, session_dir: PathBuf, session: Strin
                     let _ = sink.write_line(&line);
                 }
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                if last_flush.elapsed() >= FLUSH_INTERVAL {
-                    for sink in sinks.values_mut() {
-                        sink.flush();
-                    }
-                    last_flush = Instant::now();
-                }
-            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => {
                 for sink in sinks.values_mut() {
                     sink.flush();
                 }
                 break;
             }
+        }
+        if last_flush.elapsed() >= FLUSH_INTERVAL {
+            for sink in sinks.values_mut() {
+                sink.flush();
+            }
+            last_flush = Instant::now();
         }
     }
 }
