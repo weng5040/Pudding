@@ -88,6 +88,21 @@
     push('debug', 'web', 'visibility', { state: document.visibilityState });
   });
 
+  // PUDDING-FORK[F037] 焦点/显示/尺寸变化打一条时间线：Chromium 在窗口被遮挡、失焦或
+  // 被最小化时可能停掉 GPU 合成，阶跃发生前后有没有这些事件，是分「内部变慢」还是
+  // 「窗口状态被改了」最直接的证据。
+  ['focus', 'blur', 'pageshow', 'pagehide', 'resize'].forEach(function (name) {
+    window.addEventListener(name, function () {
+      push('debug', 'web', 'window_' + name, {
+        state: document.visibilityState,
+        hidden: !!document.hidden,
+        focus: !!document.hasFocus(),
+        w: window.innerWidth,
+        h: window.innerHeight
+      });
+    }, true);
+  });
+
   try {
     if (typeof PerformanceObserver !== 'undefined') {
       var observer = new PerformanceObserver(function (list) {
