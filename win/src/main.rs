@@ -1664,21 +1664,8 @@ fn run_settings_action(app: &AppHandle, action: &str) {
         "update" | "update:check" => request_update_check(app),
         "install" | "update:install" => install_update(app),
         "releases" => open_releases(),
-        "logOff" => {
-            let ok = logging::set_config_mode("off");
-            log(&format!("log mode off saved={ok}"));
-            refresh_settings_window(app);
-        }
-        "logStandard" => {
-            let ok = logging::set_config_mode("standard");
-            log(&format!("log mode standard saved={ok}"));
-            refresh_settings_window(app);
-        }
-        "logDiagnostic" => {
-            let ok = logging::set_config_mode("diagnostic");
-            log(&format!("log mode diagnostic saved={ok}"));
-            refresh_settings_window(app);
-        }
+        // PUDDING-FORK[F040] 日志模式随版本自动决定（测试版=诊断，正式版=关闭），
+        // 设置页只显示当前模式，不再接受手动切换。
         "openLogs" => {
             logging::open_logs();
         }
@@ -1693,7 +1680,7 @@ fn run_settings_action(app: &AppHandle, action: &str) {
 
 /// PUDDING-FORK[F012] Beta / Pre-release 版本不使用稳定版 updater；`releases/latest` 指向稳定
 /// 通道，检查 beta 会漏掉测试版，或用稳定版覆盖测试版。测试版只提示手动到 Releases 下载。
-fn is_prerelease(version: &str) -> bool {
+pub(crate) fn is_prerelease(version: &str) -> bool {
     version.split_once('-').is_some()
 }
 
