@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.0.7-beta.8] - 2026-12-02
+
 ### Changed
 
 - 日志模式改为随版本自动决定（台账 F040）：测试版（版本号含 `-`，如 `0.0.7-beta.7`）固定记录诊断日志，正式版固定用精简档，判据与检查更新共用 `is_prerelease`。设置页「诊断日志」卡改为只读显示当前模式，不再提供精简 / 标准 / 诊断的手动切换；精简档下「打开日志目录」「导出当前会话」置灰。`log_config.json` 与 `PUDDING_LOG_MODE` 不再被读取
@@ -235,7 +237,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.7...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.8...HEAD
+[0.0.7-beta.8]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.8
 [0.0.7-beta.7]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.7
 [0.0.7-beta.6]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.6
 [0.0.7-beta.5]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.5
