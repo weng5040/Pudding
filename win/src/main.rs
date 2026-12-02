@@ -1100,6 +1100,23 @@ fn create_panel(app: &AppHandle, label: &'static str) -> tauri::Result<()> {
     panel.set_position(origin)?;
     panel.set_ignore_cursor_events(true)?;
     panel.show()?;
+    // PUDDING-FORK[F044] 别的程序（任务管理器、误点的 Alt+F4、会发 WM_CLOSE 的脚本）给猫窗口
+    // 发关闭请求时，Tauri 默认会真的销毁窗口；进程又靠托盘活着不退出，于是猫从桌面上彻底
+    // 消失，只能重启程序。这里拦下关闭请求并留一条日志，窗口保持原样。
+    // 上游 KeyCat 1.4.0（`src-tauri/src/main.rs:63-70`）同样是 `prevent_close`，但它随后
+    // `hide()`；Pudding 的猫窗口就是整个界面，藏起来等于消失，所以这里不跟着隐藏。
+    panel.on_window_event(|event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            log("panel got WM_CLOSE from another process; kept it open");
+            logging::log_event(
+                LogLevel::Warn,
+                LogCategory::Window,
+                "panel_close_blocked",
+                json!({ "source": "external" }),
+            );
+        }
+    });
     log(&format!("{label} created"));
     logging::log_event(
         LogLevel::Info,
