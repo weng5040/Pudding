@@ -605,8 +605,11 @@
   }
 // mousing(t)：是否处于「抓鼠标」模式——鼠标按下，或 1.4 秒内动过鼠标。
   // opts.role === 'keys'（键盘专用模式）时永远返回 false。
+  // PUDDING-FORK[F042] 摸猫期间一律不算抓鼠标：抚摸时手在猫身上移动会不停刷新
+  // S.lastMouse，若不排除 S.petting，左爪会被 mouseProp 拽走，呼噜踩奶就只剩右爪。
   function mousing(t) {
-    return opts.role !== 'keys' && opts.mouseCat !== false && (S.mouseDown || t - S.lastMouse < 1.4);
+    return opts.role !== 'keys' && opts.mouseCat !== false && !S.petting &&
+      (S.mouseDown || t - S.lastMouse < 1.4);
   }
   // blocking()：猫正在唠叨（nag）时挡住打字，用来逼用户休息。
   function blocking() {

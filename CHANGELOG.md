@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- 摸头呼噜时左爪被鼠标拽走、只剩右爪踩奶（台账 F042）：`mousing(t)` 只判 `mouseDown` 与 `lastMouse`，抚摸时手在猫身上移动会不停刷新 `lastMouse`，左爪在 `pawPose` 被提前踢出，走不到呼噜踩奶分支。`mousing` 增加 `!S.petting`，摸猫期间不再把左爪交给鼠标
 - 「戳你一下」小剧场里，猫用尾巴拍完空格后键帽一直压着不放（台账 F041）：`tailPat` 把 `down` 置 true 后从不复位，`updateTailTap` 的 `pressing` 恒为 true，`tailTap.key` 永远清不掉。新增 `tailTap.physical` 区分真实按键与小剧场里的尾巴敲键，小剧场路径当场复位，并加一条只对非真实按键生效的 2 秒兜底
 
 ## [0.0.7] - 2026-12-02
