@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- 清掉第二只猫功能在 Windows 侧留下的死代码：`web/behavior.js` 的 `swatFriend()`、`friendNear` 判定、空闲小动作里的「拍小伙伴 / 冲它眨眼」分支与视线里的 `S.friend` 分支，`startScene` 时长表里的 `swat`；`web/life.js` 里「第二只猫会调用 `setPersist(false)`」的注释；`win/src/main.rs` 的 `default_origin` 里「非 `panel` 就摆到主猫左侧」的分支。这些分支在 `S` 没有 `friend` 字段、`window.cat` 不导出 `friend` 之后永远进不去。`linux/`、`mac/` 的第二只猫源码按 F001 保留为未来适配接口。
+
 - 猫窗口被别的程序（任务管理器、误点的 Alt+F4、会发 `WM_CLOSE` 的脚本）关掉后从桌面彻底消失、只剩一个没有窗口的后台进程，只能重启（台账 F044）：`create_panel` 没注册 `CloseRequested`，Tauri 默认真的销毁窗口，而进程又被 `prevent_exit` 拦住不退出。改为在 `create_panel` 里 `api.prevent_close()` 并记一条 `panel_close_blocked` 日志，窗口保持原样
 - 咖啡杯把手与杯身接缝处露出一条奶白细缝（台账 F043）：把手是独立的一段 `TorusGeometry`，两层描边壳在交界处各自往外扩，奶白壳从缝里透出来。杯身与把手的描边壳改为不写深度，并用只写深度的背面材质给两层奶白壳各预写一遍深度；`setOpacity` 淡出时预写材质同步停写深度
 - 摸头呼噜时左爪被鼠标拽走、只剩右爪踩奶（台账 F042）：`mousing(t)` 只判 `mouseDown` 与 `lastMouse`，抚摸时手在猫身上移动会不停刷新 `lastMouse`，左爪在 `pawPose` 被提前踢出，走不到呼噜踩奶分支。`mousing` 增加 `!S.petting`，摸猫期间不再把左爪交给鼠标
