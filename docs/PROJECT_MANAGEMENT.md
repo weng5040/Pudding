@@ -3,7 +3,7 @@
 > 仓库：<https://github.com/weng5040/Pudding>
 > 适用对象：维护者、贡献者、发布负责人
 > 文档版本：1.4（2026-11-28，发布策略修订：改为「beta 集成分支 + main 稳定分支」，beta 迭代测试后经发布 PR 合入 main）
-> 配套文件：[CONTRIBUTING.md](../CONTRIBUTING.md)、[CLA.md](../CLA.md)、[CHANGELOG.md](../CHANGELOG.md)、[SECURITY.md](../SECURITY.md)、[发布检查清单](RELEASE_CHECKLIST.md)
+> 配套文件：[CONTRIBUTING.md](../CONTRIBUTING.md)、[DEVELOPMENT.md](DEVELOPMENT.md)、[CLA.md](../CLA.md)、[CHANGELOG.md](../CHANGELOG.md)、[SECURITY.md](../SECURITY.md)、[发布检查清单](RELEASE_CHECKLIST.md)
 
 ---
 
@@ -17,7 +17,7 @@
 - CI 做什么、发布需要哪些材料、出问题怎么回滚；
 - 文档、许可证、CLA、安全与隐私方面的硬约束。
 
-**权威顺序**：本手册负责「项目管理流程」；[CONTRIBUTING.md](../CONTRIBUTING.md) 负责「本地开发环境与代码约束」；[CLA.md](../CLA.md) 负责「贡献授权」。三者冲突时，以更严格的那份为准，并在同一周内修正文档。
+**权威顺序**：本手册负责「项目管理流程」；[CONTRIBUTING.md](../CONTRIBUTING.md) 负责「贡献入口」，[DEVELOPMENT.md](DEVELOPMENT.md) 负责「本地开发环境与代码约束」；[CLA.md](../CLA.md) 负责「贡献授权」。三者冲突时，以更严格的那份为准，并在同一周内修正文档。
 
 ---
 
@@ -36,7 +36,6 @@ Pudding 是一个 Windows 桌面宠物：一只猫趴在键盘前，跟随打字
 | `mac/` | Swift 外壳，源码保留 | 否（当前不发布） |
 | `linux/` | Electron 外壳，源码保留 | 否（当前不发布） |
 | `site/` | 下载页 | 否（按需构建） |
-| `assets/` | 动图等素材 | 否 |
 | `tools/` | 开发脚本、站点构建脚本 | 否 |
 
 **产品目标**：保持单文件绿色版、安装简单、自动更新可靠；在 Windows 上把桌面猫的交互做稳。
@@ -328,7 +327,7 @@ git push -u origin feat/short-name
 
 **代码与结构**
 
-- [ ] 是否符合 `CONTRIBUTING.md` 的代码约束？
+- [ ] 是否符合 `docs/DEVELOPMENT.md` 的代码约束？
 - [ ] `web/tuning.js` 是否仍是唯一参数来源？
 - [ ] `web/life.js` 的新字段是否加入 `DAY_FIELDS`？
 - [ ] `mac/`、`win/`、`linux/` 的菜单、设置键名、默认值、`cat.options` 接口是否保持同名（不要求每次 PR 三端全改，但改接口时要对齐）？
@@ -623,7 +622,7 @@ git push -u origin hotfix/0.1.1
 - [ ] `build.yml` 的 Windows 构建通过（PR 涉及 `win/` 或 `web/` 时）。
 - [ ] 没有新增编译警告（至少不增加）。
 - [ ] 手动验证路径已记录在 PR 描述。
-- [ ] 涉及 `mac/`、`linux/`、`site/` 的改动，作者已按 `CONTRIBUTING.md` 跑过对应本地构建（这些目录当前没有 CI）。
+- [ ] 涉及 `mac/`、`linux/`、`site/` 的改动，作者已按 `docs/DEVELOPMENT.md` 跑过对应本地构建（这些目录当前没有 CI）。
 - [ ] 涉及用户可见行为时，README / 设置说明 / 发布说明已同步。
 
 ### 10.3 Secrets 与权限
@@ -652,7 +651,7 @@ git push -u origin hotfix/0.1.1
 | 文件 | 读者 | 什么时候更新 |
 | --- | --- | --- |
 | `README.md` | 用户 | 功能、安装、构建方式、目录结构变化时 |
-| `CONTRIBUTING.md` | 贡献者 | 开发环境、代码约束、PR 流程变化时 |
+| `CONTRIBUTING.md` | 贡献者 | PR 流程、分支策略变化时 |
 | `CODE_OF_CONDUCT.md` | 所有参与者 | 社区行为规范变化时 |
 | `CLA.md` | 贡献者 / 法务 | 授权条款变化时（谨慎） |
 | `CHANGELOG.md` | 用户 / 开发者 | 每次发布 |
@@ -764,7 +763,7 @@ git branch -r
 
 ## 附录 C：相关文档
 
-- [CONTRIBUTING.md](../CONTRIBUTING.md)：本地开发、代码约束、各平台构建命令
+- [CONTRIBUTING.md](../CONTRIBUTING.md)：怎么提 PR、提到哪个分支
 - [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md)：社区行为准则
 - [CLA.md](../CLA.md)：贡献者许可协议
 - [CHANGELOG.md](../CHANGELOG.md)：版本变更账本
