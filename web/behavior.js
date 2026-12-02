@@ -333,6 +333,9 @@
     dur: 0.18,
     from: 0,
     down: false,
+    // physical：这次敲键是否由真实按键触发。真实按键一定会有 keyUp 来复位 down；
+    // 小剧场里尾巴自己敲的没有 keyUp，必须由调用方当场复位（见 F041）。
+    physical: false,
     landAt: -100,
     reach: 0,
     hover: 0.12,
@@ -766,14 +769,17 @@
     }
     shortcut(k.code, code, t, paw);
   }
-// tailPat(k, t)：让尾巴去敲某个键。
+// tailPat(k, t, physical)：让尾巴去敲某个键。
   // dur 随尾巴已经伸出的程度缩短（reach 越大越快），因为距离更近。
-  function tailPat(k, t) {
+  // physical=true 表示这次敲键由真实按键触发，keyUp 一定会来复位 down；
+  // false 表示小剧场里尾巴自己敲的，没有 keyUp，调用方必须当场复位（见 F041）。
+  function tailPat(k, t, physical = true) {
     tailTap.from = tailTap.reach;
     tailTap.dur = mix(0.18, 0.07, tailTap.reach);
     tailTap.key = k;
     tailTap.t0 = t;
     tailTap.down = true;
+    tailTap.physical = physical;
   }
 // strike(k, side, t)：让某只前爪敲下某个键。
 // dur 由爪子到键帽的距离决定（0.05~0.1s），所以远处的键看起来更慢。
@@ -983,6 +989,11 @@
       if (!opts.privacy) {
         popup(k, t, 1);
       }
+    }
+    // PUDDING-FORK[F041] 兜底：小剧场里的尾巴敲键超过 2 秒还没复位就强制松开。
+    // 只对非真实按键生效——用户按住空格超过 2 秒是正常操作，不能在这里打断。
+    if (!tapping && tailTap.down && !tailTap.physical && t - tailTap.t0 > 2) {
+      tailTap.down = false;
     }
     // 触底后的 0.09 秒内仍算「按住」，这样键帽的下沉动画才看得见。
     const pressing = !tapping && (tailTap.down || t - tailTap.landAt < 0.09);
@@ -1456,7 +1467,10 @@
     if (!sc.pressed && age > 0.2) {
       sc.pressed = true;
       if (Math.random() < 0.4) {
-        tailPat(keyboard.resolve('Space'), t);
+        // PUDDING-FORK[F041] 小剧场里的尾巴敲键没有真实 keyUp，必须在这里当场复位，
+        // 否则 tailTap.down 会一直为 true，空格键帽永远压着不放（对齐 KeyCat 1.4.0）。
+        tailPat(keyboard.resolve('Space'), t, false);
+        tailTap.down = false;
       } else {
         const k = keyboard.randomLetter();
         const paw = strike(k, mousing(t) || keyboard.leftHand(k.code) ? 'R' : 'L', t);
@@ -3114,6 +3128,7 @@
         key: null,
         t0: -100,
         down: false,
+        physical: false,
         landAt: -100,
         reach: 0,
         hover: 0.12
