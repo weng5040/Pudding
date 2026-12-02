@@ -1105,9 +1105,30 @@
     dot(0, 0.045, 0.014, 0.017);
     dot(0.038, 0.03, 0.014, 0.017);
     print.position.set(0.01, MUG_H * 0.47, R_CUP * 0.96 + 0.004);
-    cup.add(handleRim, rim, handleInk, ink, mug, handle, lip, coffee, crema, print);
+    // PUDDING-FORK[F043] 杯身与把手的两层描边壳不写深度。
+    // 原因是把手是独立的一段 TorusGeometry，和杯身不共享几何：两层壳各自往外扩，
+    // 在交界处奶白壳（管径 0.042）会从缝里透出来。关掉 depthWrite 后它们不再互相
+    // 抢深度，接缝由下面的深度预写网格兜住。
+    // inkMat / rimMat 是这里新建的材质（K.back 每次都 new），不是全局共用，可以就地改。
+    inkMat.depthWrite = false;
+    rimMat.depthWrite = false;
+    // 深度预写：用只写深度、不写颜色的背面材质，给「杯身奶白壳」和「把手奶白壳」
+    // 各复制一份网格。它们先画一遍深度，后面的实心杯身就不会被描边壳的缝切出白边。
+    const depthOnlyMat = new THREE.MeshBasicMaterial({
+      side: THREE.BackSide,
+      colorWrite: false
+    });
+    const depthShells = [rim, handleRim].map(src => {
+      const shell = new THREE.Mesh(src.geometry, depthOnlyMat);
+      shell.position.copy(src.position);
+      shell.scale.copy(src.scale);
+      shell.renderOrder = 1;
+      return shell;
+    });
+    cup.add(handleRim, rim, handleInk, ink, mug, handle, lip, coffee, crema, print, ...depthShells);
       // 统一给杯子的所有网格加一个渲染顺序偏移（-10），
       // 让它整体排在场景其它物体之后画（在猫和键盘的下层）。
+    // 深度预写网格也一起偏移，否则它们的 renderOrder = 1 会被打乱到实心杯身之后。
     cup.traverse(o => {
       if (o.isMesh) {
         o.renderOrder += ORDER_OFFSET;
@@ -1134,6 +1155,10 @@
       // 注意：蒸汽的材质是克隆出来的独立对象，不在这个列表里，
       // 它们在 update 里按自身动画单独设 opacity。
     cup.userData.mats = [mugMat, lipMat, inkMat, rimMat, coffeeMat, cremaMat, printMat];
+    // PUDDING-FORK[F043] 深度预写网格单独登记：它不参与颜色渐变（colorWrite 为 false），
+    // 但淡出时必须停写深度，否则半透明的杯子仍会把身后的猫和键盘挡掉。
+    cup.userData.depthMat = depthOnlyMat;
+    cup.userData.depthShells = depthShells;
       // userData.top：杯口高度，蒸汽从这里往上冒。
     cup.userData.top = MUG_H;
       // userData.paint：可换色的三个部件（杯身/咖啡/奶泡）与印花容器。
@@ -1183,6 +1208,20 @@
           m.needsUpdate = true;
         }
         m.opacity = v;
+      }
+        // PUDDING-FORK[F043] 杯子淡出时深度预写也要让路：opacity 掉到 1 以下就关掉
+        // depthWrite，完全透明时连同网格一起隐藏。否则这只「看不见的杯子」会继续
+        // 往深度缓冲里写，把身后的猫和键盘裁掉。
+      const depthMat = cup.userData.depthMat;
+      if (depthMat) {
+        const faded = v < 1;
+        if (depthMat.depthWrite === faded) {
+          depthMat.depthWrite = !faded;
+          depthMat.needsUpdate = true;
+        }
+      }
+      for (const shell of cup.userData.depthShells || []) {
+        shell.visible = v > 0.01;
       }
       cup.visible = v > 0.01;
     },
