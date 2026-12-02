@@ -50,7 +50,8 @@
   let dirty = false;
   // 上次落盘的时间戳，用于限流（最快一分钟一次）。
   let lastSave = 0;
-  // 是否允许写存档。养第二只猫时会关掉，保证只有一只猫负责写盘。
+  // 是否允许写存档。PUDDING-FORK[F045] 上游靠它让第二只猫不写盘；Pudding 只有一只猫，
+  // 这个开关保留为接口（`setPersist(false)` 仍然生效），由宿主按需下发。
   let persist = true;
 
   // 数值清洗：只接受「非负有限数」，其余一律归零。
@@ -121,7 +122,7 @@
       loaded = true;
       return m;
     },
-    // 开关写盘权限。第二只猫会调用 setPersist(false)。
+    // 开关写盘权限。宿主可以调用 setPersist(false) 关掉落盘。
     setPersist(on) {
       persist = on;
     },

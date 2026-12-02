@@ -1026,17 +1026,13 @@ fn saved_origin(app: &AppHandle, label: &str) -> Option<PhysicalPosition<i32>> {
 }
 
 /// Bottom-right of the primary screen's work area (the taskbar is excluded), like the mac build.
-/// The second cat sits just left of the main one.
-fn default_origin(app: &AppHandle, label: &str, size: LogicalSize<f64>) -> PhysicalPosition<i32> {
+/// PUDDING-FORK[F045] 上游这里还有一段「第二只猫摆在主猫左边」的偏移（`if label != PANEL { ... }`）；
+/// Pudding 只创建 `panel` 一个窗口，那段分支永远进不去，已删除。
+fn default_origin(app: &AppHandle, size: LogicalSize<f64>) -> PhysicalPosition<i32> {
     let Some(monitor) = app.primary_monitor().ok().flatten() else {
         return PhysicalPosition::new(0, 0);
     };
     let factor = monitor.scale_factor();
-    if label != PANEL {
-        if let Some(pos) = panel(app).and_then(|p| p.outer_position().ok()) {
-            return PhysicalPosition::new(pos.x - (size.width * factor * 0.72).round() as i32, pos.y);
-        }
-    }
     let area = monitor.work_area();
     PhysicalPosition::new(
         area.position.x + area.size.width as i32 - (size.width * factor).round() as i32 - (20.0 * factor).round() as i32,
@@ -1061,7 +1057,7 @@ fn apply_scale(app: &AppHandle, value: f64, keep_origin: bool) {
             false => None,
         }
         .or_else(|| saved_origin(app, label))
-        .unwrap_or_else(|| default_origin(app, label, size));
+        .unwrap_or_else(|| default_origin(app, size));
         let _ = window.set_size(size);
         let _ = window.set_position(origin);
     }
@@ -1096,7 +1092,7 @@ fn create_panel(app: &AppHandle, label: &'static str) -> tauri::Result<()> {
         .build()?;
     apply_low_memory(&panel);
     remember_browser_pid(&panel);
-    let origin = saved_origin(app, label).unwrap_or_else(|| default_origin(app, label, size));
+    let origin = saved_origin(app, label).unwrap_or_else(|| default_origin(app, size));
     panel.set_position(origin)?;
     panel.set_ignore_cursor_events(true)?;
     panel.show()?;

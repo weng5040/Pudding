@@ -162,7 +162,7 @@
     mouseSpeed: 0,
     // curiousUntil：好奇心持续到什么时候（快速甩鼠标会触发）。
     curiousUntil: -100,
-    // scene：当前「小剧场」（push 推杯子 / stretch 伸懒腰 / nudge 戳你 / swat 拍小伙伴）。
+    // scene：当前「小剧场」（push 推杯子 / stretch 伸懒腰 / nudge 戳你）。
     scene: null,
     // nextPush：下次可以推杯子的时刻（推倒后冷却 10 分钟）；nextNudge：下次戳你的时刻。
     nextPush: now() + 90,
@@ -1028,11 +1028,6 @@
         return pose;
       }
     }
-    if (sc && sc.kind === 'swat' && name === sc.paw && actU < 0.6) {
-      const arm = cat.arms[paw.side < 0 ? 0 : 1];
-      cat.attach(arm.shoulderLocal, arm.shoulder);
-      return [ray.copy(arm.shoulder).add(V(paw.side * 0.85, -0.38 + Math.sin(actU / 0.6 * Math.PI) * 0.15, 0.35)), 12];
-    }
     const lie = P.lie.x;
     const LS = S.lying;
     // 刚趴下时左爪先落、右爪晚 0.2 秒，看起来像「先后收爪」。
@@ -1197,13 +1192,12 @@
   const headEuler = new THREE.Euler();
   const headQuat = new THREE.Quaternion();
 // startScene(kind, t, extra)：开始一段「小剧场」。
-  // 各类型默认时长：push 7.2s / stretch 2.4s / nudge 2.6s / swat 1s。
+  // 各类型默认时长：push 7.2s / stretch 2.4s / nudge 2.6s。
   function startScene(kind, t, extra = {}) {
     const dur = {
       push: 7.2,
       stretch: 2.4,
-      nudge: 2.6,
-      swat: 1
+      nudge: 2.6
     }[kind];
     S.scene = {
       kind,
@@ -1492,17 +1486,6 @@
       sc.said = true;
       say('喵?', 1.8);
     }
-  }
-  // swatFriend(t)：拍打屏幕上的「小伙伴」（另一只猫），用靠近它的那只爪子。
-  function swatFriend(t) {
-    const hs = screen(cat.head.getWorldPosition(restStage), V());
-    const side = S.friend.x < hs.x ? 'L' : 'R';
-    startScene('swat', t, {
-      paw: side
-    });
-    setTimeout(() => post({
-      friend: 'swat'
-    }), 250);
   }
 // ============================================================================
 // update(t, dt)：每帧主循环，约 800 行，是整个项目的「大脑」。
@@ -1814,8 +1797,6 @@
     }
     // ---- 6) 空闲小动作与视线 ----
     const idleFor = t - S.lastInput;
-    // friendNear：屏幕上另一只猫是否在附近（±520 / ±300 像素内）。
-    const friendNear = S.friend && Math.abs(S.friend.x - hs.x) < 520 && Math.abs(S.friend.y - hs.y) < 300;
     if (S.act && t > S.act.t0 + S.act.dur) {
       S.act = null;
     }
@@ -1827,20 +1808,6 @@
       const roll = Math.random();
       if (opts.cup && !S.cupFall && !S.cupBackAt && idleFor > 20 && t > S.nextPush && roll < 0.25 && opts.role !== 'keys') {
         startScene('push', t);
-      } else if (friendNear && roll >= 0.32 && roll < 0.55) {
-        if (Math.random() < 0.6) {
-          swatFriend(t);
-        } else {
-          S.act = {
-            kind: 'slowBlink',
-            t0: t,
-            dur: 1.6,
-            side: 1
-          };
-          post({
-            friend: 'blink'
-          });
-        }
       } else {
         // 小动作候选表：tilt 出现两次，所以歪头概率是其它动作的两倍。
         const IDLE_ACTS = ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail', 'groom'];
@@ -2086,8 +2053,6 @@
       focus = screen(keyboard.keyTop(typing.key, restStage), V());
     } else if (tailTap.key && t - tailTap.t0 < 0.6) {
       focus = screen(tailTap.tip, V());
-    } else if (S.friend && friendNear && t - S.cursorSeen > 4 && !S.nag) {
-      focus = V(S.friend.x, S.friend.y, 0);
     } else if (S.cursor) {
       focus = V(S.cursor.x, S.cursor.y, 0);
     }
