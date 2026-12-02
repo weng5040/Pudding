@@ -79,6 +79,9 @@ function settings() {
   const coat = text('coat', 'black');
   const scale = number('catScale');
   const opacity = number('opacity');
+  const outline = number('outline');
+  const armOutline = number('armOutline');
+  const boardOutline = number('boardOutline');
   const tune = store.get('tune');
   return {
     style: text('style', '2d'),
@@ -92,7 +95,13 @@ function settings() {
     whiskers: notOff('whiskers'),
     softPoints: notOff('softPoints'),
     mouseCable: notOff('mouseCable'),
+    mouseCat: notOff('mouseCat'),
+    boardShift: (typeof store.get('boardShift') === 'number' || store.get('boardShift') === 'auto') ? store.get('boardShift') : 'auto',
     keyboardColor: text('keyboardColor', 'cream'),
+    keyboardLayout: ['87', '96', '108'].includes(text('keyboardLayout', '64')) ? text('keyboardLayout', '64') : '64',
+    outline: outline >= 0 && outline <= 2 ? outline : 1,
+    armOutline: armOutline >= 0 && armOutline <= 2 ? armOutline : 1,
+    boardOutline: boardOutline >= 0 && boardOutline <= 3 ? boardOutline : 1,
     opacity: opacity >= 0.3 && opacity <= 1 ? opacity : 1,
     privacy: on('privacy'),
     clickThrough: on('clickThrough'),
@@ -168,6 +177,12 @@ function options(id) {
     gloves: s.gloves,
     cable: s.mouseCable,
     board: s.keyboardColor,
+    keyboardLayout: s.keyboardLayout,
+    mouseCat: s.mouseCat,
+    boardShift: s.boardShift,
+    outline: s.outline,
+    armOutline: s.armOutline,
+    boardOutline: s.boardOutline,
     opacity: s.opacity,
     privacy: s.privacy,
     sleepAfter: s.sleepAfter > 0 ? s.sleepAfter : 1e9,
@@ -360,6 +375,7 @@ function tick() {
   host.lastPointer = pointer;
   const delta = host.pendingDelta;
   host.pendingDelta = { x: 0, y: 0 };
+  const mouseCat = settings().mouseCat;
   const size = windowSize(settings().scale);
   frames.forEach((frame, i) => {
     const { cat } = frame;
@@ -379,7 +395,7 @@ function tick() {
         calls.push(`cat.friend(${at.x},${at.y})`);
       }
     }
-    if (delta.x || delta.y) calls.push(`cat.mouseMove(${delta.x.toFixed(1)},${delta.y.toFixed(1)})`);
+    if (mouseCat && (delta.x || delta.y)) calls.push(`cat.mouseMove(${delta.x.toFixed(1)},${delta.y.toFixed(1)})`);
     if (calls.length) jsTo(cat.id, calls.join(';'));
   });
 }
@@ -442,8 +458,11 @@ function onInput(event) {
       onButton(event.button, event.down === true);
       break;
     case 'wheel':
-      // Fed like a vertical mouse move, as the mac build does.
-      if (Number.isFinite(event.notches)) host.pendingDelta.y += -event.notches * 0.4;
+      // Feed the wheel like a vertical mouse move and keep the wheel animation.
+      if (Number.isFinite(event.notches) && settings().mouseCat) {
+        host.pendingDelta.y += -event.notches * 0.4;
+        js(`cat.mouseWheel(${event.notches})`);
+      }
       break;
     default:
   }
@@ -471,7 +490,7 @@ function onButton(button, down) {
     stopPet();
     stopDrag();
   }
-  js(`cat.mouseButton(${down})`);
+  if (settings().mouseCat) js(`cat.mouseButton(${down},'${button || 'other'}')`);
 }
 
 function startPet(cat, pointer) {
@@ -680,7 +699,9 @@ function buildMenu() {
   items.push(submenu('外观', look));
   items.push(submenu('桌面', [
     submenu('键盘颜色', choice('keyboardColor', s.keyboardColor, [['奶白', 'cream'], ['黑灰', 'dark'], ['樱粉', 'pink'], ['薄荷', 'mint']])),
+    submenu('键盘布局', choice('keyboardLayout', s.keyboardLayout, [['64 键', '64'], ['87 键', '87'], ['96 键', '96'], ['108 键', '108']])),
     toggle('鼠标线', 'mouseCable', s.mouseCable),
+    toggle('猫抓鼠标', 'mouseCat', s.mouseCat),
     toggle('桌上的杯子（它会推下去）', 'cup', s.cup),
     submenu('透明度', choice('opacity', s.opacity, [['不透明', 1], ['85%', 0.85], ['70%', 0.7], ['55%', 0.55]])),
   ]));

@@ -93,10 +93,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         get { defaults.string(forKey: "keyboardColor") ?? "cream" }
         set { defaults.set(newValue, forKey: "keyboardColor") }
     }
+    /// Whether the cat reaches for and reacts to the mouse.
+    var mouseCat: Bool {
+        get { defaults.object(forKey: "mouseCat") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "mouseCat") }
+    }
+    /// Keyboard offset from the centre of the front paws: "auto" or a number in world units.
+    var boardShift: Any {
+        get { defaults.object(forKey: "boardShift") ?? "auto" }
+        set { defaults.set(newValue, forKey: "boardShift") }
+    }
+    /// Key layout: 64 (current), 87, 96 or 108 keys.
+    var keyboardLayout: String {
+        get {
+            let value = defaults.string(forKey: "keyboardLayout") ?? "64"
+            return ["87", "96", "108"].contains(value) ? value : "64"
+        }
+        set { defaults.set(newValue, forKey: "keyboardLayout") }
+    }
     /// How see-through the whole picture is, 1 solid.
     var opacity: Double {
         get { defaults.object(forKey: "opacity") as? Double ?? 1 }
         set { defaults.set(newValue, forKey: "opacity") }
+    }
+    /// White outline width of the cat, 0 = off, 1 = original, 2 = 200%.
+    var outline: Double {
+        get { defaults.object(forKey: "outline") as? Double ?? 1 }
+        set { defaults.set(newValue, forKey: "outline") }
+    }
+    /// Grey outline width of the front arms, 0 = off, 1 = original, 2 = 200%.
+    var armOutline: Double {
+        get { defaults.object(forKey: "armOutline") as? Double ?? 1 }
+        set { defaults.set(newValue, forKey: "armOutline") }
+    }
+    /// White outline width of the keyboard, 0 = off, 1 = original, 3 = 300%.
+    var boardOutline: Double {
+        get { defaults.object(forKey: "boardOutline") as? Double ?? 1 }
+        set { defaults.set(newValue, forKey: "boardOutline") }
     }
     /// Behaviour settings from the 调节 window, only those changed from the defaults in web/tuning.js.
     var tune: [String: Any] {
@@ -239,7 +272,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let role = secondCat && pairMode == "split" ? (cat.isMain ? "keys" : "mouse") : "both"
         return ["style": style, "coat": cat.isMain ? coat : coat2, "pattern": cat.isMain ? pattern : "auto",
                 "eye": eyeColor, "shine": eyeShine, "blush": blush, "whiskers": whiskers, "collar": collar,
-                "softPoints": softPoints, "gloves": gloves, "cable": mouseCable, "board": keyboardColor, "opacity": opacity,
+                "softPoints": softPoints, "gloves": gloves, "cable": mouseCable, "board": keyboardColor, "keyboardLayout": keyboardLayout,
+                "mouseCat": mouseCat, "boardShift": boardShift, "outline": outline, "armOutline": armOutline, "boardOutline": boardOutline, "opacity": opacity,
                 "privacy": privacy, "sleepAfter": sleepAfter > 0 ? sleepAfter : 1e9, "tune": tune,
                 "sound": sound, "festival": festival, "cup": cup, "pomodoro": cat.isMain && pomodoro,
                 "role": role, "persist": cat.isMain]
@@ -350,18 +384,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return event
         }
         NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel]) { [weak self] event in
-            MainActor.assumeIsolated { self?.pendingDelta.y += -event.scrollingDeltaY * 0.4 }
+            MainActor.assumeIsolated {
+                guard let self, self.mouseCat else { return }
+                self.pendingDelta.y += -event.scrollingDeltaY * 0.4
+                self.js("cat.mouseWheel(\(-event.scrollingDeltaY * 0.4))")
+            }
         }
         let buttons: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp]
         NSEvent.addGlobalMonitorForEvents(matching: buttons) { [weak self] event in
             MainActor.assumeIsolated {
+                guard let self, self.mouseCat else { return }
                 let down = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
-                self?.js("cat.mouseButton(\(down))")
+                let name = event.buttonNumber == 0 ? "left" : event.buttonNumber == 1 ? "right" : "other"
+                self.js("cat.mouseButton(\(down), \"\(name)\")")
             }
         }
     }
 
     func addDelta(_ event: NSEvent) {
+        guard mouseCat else { return }
         pendingDelta.x += event.deltaX
         pendingDelta.y += event.deltaY
     }

@@ -7,28 +7,36 @@ Pudding 以 KeyCat `v1.3.2` 为对照基线。KeyCat 以后发新版本时，用
 把每个版本的上游源码放在仓库外，目录名带版本号：
 
 ```text
-D:\KeyCat\v1.3.2\      ← 当前基线
-D:\KeyCat\v1.4.0\      ← 新版本
+C:\Users\admin\Desktop\KeyCat-源码恢复\    ← 当前基线，只比 web-readable/ 子目录
+D:\KeyCat\v1.4.0\                          ← 新版本
 ```
 
 恢复来源可以是官方发布包解包后的资源，也可以是逆向恢复出的可读源码。不要把这些目录放进 Pudding 仓库：它们只用于对照，不参与构建。
+
+**注意基线快照的范围**：`docs/fork-reports/keycat-v1.3.2-web.json` 记录的是恢复目录下的 `web-readable/`（18 个文件），`root` 字段为 `web-readable`。对照新版本时也要指向对方的等价子目录，不要直接传整个恢复目录，否则 `src-tauri/`、`web-original/` 会被算成「新增文件」。
 
 ## 2. 生成基线快照
 
 第一次对照某个版本时，先记录它的文件哈希：
 
 ```powershell
-node tools/fork-sync/compare.mjs --snapshot "D:\KeyCat\v1.3.2" --out docs/fork-reports/keycat-v1.3.2.json
+node tools/fork-sync/compare.mjs --snapshot "C:\Users\admin\Desktop\KeyCat-源码恢复\web-readable" --out docs/fork-reports/keycat-v1.3.2-web.json
 ```
 
 快照只记录文件路径、大小和哈希，不包含源码内容。以后没有旧版本目录时，也能用这份快照做对比。
+
+自检方法：拿快照和同一目录再比一次，应该得到「新增 0 / 修改 0 / 删除 0」：
+
+```powershell
+node tools/fork-sync/compare.mjs --baseline docs/fork-reports/keycat-v1.3.2-web.json --current "C:\Users\admin\Desktop\KeyCat-源码恢复\web-readable"
+```
 
 ## 3. 对比新版本
 
 ```powershell
 node tools/fork-sync/compare.mjs `
-  --baseline docs/fork-reports/keycat-v1.3.2.json `
-  --current "D:\KeyCat\v1.4.0" `
+  --baseline docs/fork-reports/keycat-v1.3.2-web.json `
+  --current "D:\KeyCat\v1.4.0\web-readable" `
   --pudding . `
   --label "KeyCat v1.4.0" `
   --out docs/fork-reports/keycat-v1.4.0.md
@@ -37,7 +45,7 @@ node tools/fork-sync/compare.mjs `
 也可以直接比较两个目录：
 
 ```powershell
-node tools/fork-sync/compare.mjs --baseline "D:\KeyCat\v1.3.2" --current "D:\KeyCat\v1.4.0" --pudding . --out docs/fork-reports/keycat-v1.4.0.md
+node tools/fork-sync/compare.mjs --baseline "C:\Users\admin\Desktop\KeyCat-源码恢复\web-readable" --current "D:\KeyCat\v1.4.0\web-readable" --pudding . --out docs/fork-reports/keycat-v1.4.0.md
 ```
 
 报告会给出：
@@ -67,7 +75,7 @@ node tools/fork-sync/compare.mjs --baseline "D:\KeyCat\v1.3.2" --current "D:\Key
 
 ## 6. 每次核对记录
 
-在 `docs/FORK_NOTES.md` 第 1 节更新「上次核对日期」和「Pudding 版本」；在 `docs/fork-reports/` 保留生成的报告。报告的命名统一为 `keycat-vX.Y.Z.md`，快照命名为 `keycat-vX.Y.Z.json`。
+在 `docs/FORK_NOTES.md` 第 1 节更新「上次核对日期」和「Pudding 版本」；在 `docs/fork-reports/` 保留生成的报告。报告的命名统一为 `keycat-vX.Y.Z.md`，快照命名为 `keycat-vX.Y.Z-web.json`（后缀 `-web` 表示只覆盖 `web-readable/`）。
 
 ## 7. 不在本流程内的事情
 

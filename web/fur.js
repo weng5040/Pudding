@@ -1,67 +1,93 @@
+// ============================================================================
+// 毛色（fur）—— 用一层 ShaderMaterial 画出「贴纸式平涂 + 斑纹」的猫毛皮
+// ============================================================================
+//
+// 【模块职责】
+// 本文件不生成任何几何体，只提供两样东西：
+//   1. K.furMaterial(part, side) —— 按部位造一个材质，供 cat.js 挂到各个网格上；
+//   2. K.setFur(coat)          —— 换毛时把一套配色 + 各斑纹强度写进共享 uniforms。
+//
+// 【为什么在 rest 空间画斑纹】
+// 斑纹必须「长在皮肤上」，不能跟着骨骼一起变形。所以顶点着色器把静止姿态下的
+// 坐标（attribute `rest`）原样传到片元着色器（varying `vRest`），片元里所有
+// blob/stroke 判定都在这个静止坐标系里做。脊柱弯下去时，斑纹会跟着皮肤一起走，
+// 不会在身体上滑动。头、耳朵这类不被蒙皮变形的部位没有 `rest` 属性，直接退回
+// 用 `position`（见顶点着色器里的 #if defined(BODY) || defined(EAR) 分支）。
+//
+// 【一份 uniforms 全猫共享】
+// 所有部位的材质都引用同一个 U 对象。换毛时只需改 U 里的值，全身立刻同步，
+// 不需要遍历网格逐个设置 —— 这是本项目「换装即时生效」的实现基础。
+//
+// 【斑纹种类一览】（每种由一个 uniform 控制强度，0 表示不显示）
+//   uMuzzle  浅色口鼻（嘴周两瓣 + 下巴）
+//   uBib     胸前围兜（白胸）
+//   uStripes 虎斑条纹（额头短划、两颊斜划、身侧四道粗纹、尾巴环纹）
+//   uCalico  三花补丁（头上一块橘、一块黑；身体、耳朵、尾巴各分一块）
+//   uTuxedo  燕尾服（白口鼻 + 向上延伸的白鼻梁 + 白胸）
+//   uPoints  重点色（面罩、耳朵、四肢、尾巴变深，像暹罗猫）
+//   uSoftPoints 重点色是否「渐隐」过渡（1 = 柔和，0 = 硬边剪纸感）
+//   uInnerAmt 耳内粉色
+//   uSpots   豹点（身侧散点 + 尾巴断环）
+//   uVan     梵色（头顶帽子 + 整只耳朵 + 尾巴根部为深色）
+//   uSocks   白袜子（前腿下半截变白）
+//   uShade   体积明暗强度（左上打光，侧缘与底部略暗）
+//
+// 【与其他模块的关系】
+//   - coats.js 提供配色表（每种花色一组 fur/light/dark/patchA/... 数值）；
+//   - behavior.js / custom.js 决定当前穿哪套，最终调用 K.setFur；
+//   - cat.js 造网格时调用 K.furMaterial 拿材质。
+// ============================================================================
+
 'use strict';
 
 (() => {
-  const _0x8fe9ed = _0xd2abcd => new THREE.Color(_0xd2abcd);
-  const _0x144c40 = {
-    uFur: {
-      value: _0x8fe9ed("#151515")
-    },
-    uLight: {
-      value: _0x8fe9ed("#f7f4ea")
-    },
-    uDark: {
-      value: _0x8fe9ed("#151515")
-    },
-    uPatchA: {
-      value: _0x8fe9ed("#151515")
-    },
-    uPatchB: {
-      value: _0x8fe9ed("#151515")
-    },
-    uPoint: {
-      value: _0x8fe9ed("#151515")
-    },
-    uInner: {
-      value: _0x8fe9ed("#151515")
-    },
-    uStripes: {
-      value: 0
-    },
-    uMuzzle: {
-      value: 0
-    },
-    uBib: {
-      value: 0
-    },
-    uCalico: {
-      value: 0
-    },
-    uTuxedo: {
-      value: 0
-    },
-    uPoints: {
-      value: 0
-    },
-    uSoftPoints: {
-      value: 0
-    },
-    uInnerAmt: {
-      value: 0
-    },
-    uShade: {
-      value: 0
-    },
-    uSpots: {
-      value: 0
-    },
-    uVan: {
-      value: 0
-    },
-    uSocks: {
-      value: 0
-    }
+  // THREE.Color 的简写。毛色全部以 sRGB 十六进制字符串给出，交给 three 做色彩管理。
+  const C = c => new THREE.Color(c);
+
+  // ---------------------------------------------------------------------------
+  // 共享 uniforms
+  // ---------------------------------------------------------------------------
+  // 分两类：
+  //   颜色类（value 是 THREE.Color）：毛底色、浅色区、深色区、补丁 A/B、重点色、耳内色；
+  //   强度类（value 是 number，0..1）：每种斑纹显示多少。
+  // 初值统一给成黑色 / 0，真正的值在启动时由 coats.js + K.setFur 写入。
+  const U = {
+    uFur: { value: C('#151515') },       // 毛底色（整只猫的基础色）
+    uLight: { value: C('#f7f4ea') },     // 浅色区：口鼻、围兜、燕尾服的白
+    uDark: { value: C('#151515') },      // 深色区：虎斑条纹、豹点、梵色帽子
+    uPatchA: { value: C('#151515') },    // 三花补丁 A（默认橘）
+    uPatchB: { value: C('#151515') },    // 三花补丁 B（默认黑）
+    uPoint: { value: C('#151515') },     // 重点色：面罩、耳朵、四肢、尾巴
+    uInner: { value: C('#151515') },     // 耳内粉色
+
+    uStripes: { value: 0 },              // 虎斑条纹强度
+    uMuzzle: { value: 0 },               // 浅色口鼻强度
+    uBib: { value: 0 },                  // 白胸围兜强度
+    uCalico: { value: 0 },               // 三花补丁强度
+    uTuxedo: { value: 0 },               // 燕尾服强度
+    uPoints: { value: 0 },               // 重点色强度
+    uSoftPoints: { value: 0 },           // 重点色是否柔和过渡（1 = 渐隐，0 = 硬边）
+    uInnerAmt: { value: 0 },             // 耳内粉色强度
+    uShade: { value: 0 },                // 体积明暗强度
+
+    // 以下三项为后续版本新增的花色（原始开源版没有），必须在 setFur 里一并写入。
+    uSpots: { value: 0 },                // 豹点强度
+    uVan: { value: 0 },                  // 梵色（头顶帽子 + 耳朵 + 尾巴根）强度
+    uSocks: { value: 0 }                 // 白袜子强度
   };
-  const _0x46e521 = `
+
+  // ---------------------------------------------------------------------------
+  // 顶点着色器
+  // ---------------------------------------------------------------------------
+  // 只做三件事：
+  //   1. 把静止姿态坐标传到片元（vRest），用于斑纹定位；
+  //   2. 传法线与沿肢体方向的参数 vAlong（尾巴/腿的环纹靠它定位）；
+  //   3. 算裁剪空间坐标；其中 ARM 部位额外叠加 K.ARM_ROOT_PUSH —— 手臂根部
+  //      为避免露出接缝而做的顶点推移，值由 core.js 统一提供。
+  //
+  // 注意：模板串里出现 ${...} 是有意的插值，会把 K.ARM_ROOT_PUSH 的 GLSL 代码
+  // 片段拼进来。改动此处务必保证 core.js 里的该常量仍然存在。
+  const vertex = `
     attribute vec3 rest;
     attribute float along;
     varying vec3 vRest;
@@ -81,27 +107,257 @@
       #endif
       gl_Position = projectionMatrix * mv;
     }`;
-  const _0x1a42e1 = "\n    uniform vec3 uFur, uLight, uDark, uPatchA, uPatchB, uPoint, uInner;\n    uniform float uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uSoftPoints, uInnerAmt, uShade, uSpots, uVan, uSocks;\n    varying vec3 vRest;\n    varying vec3 vNormal;\n    varying float vAlong;\n    // Soft-edged ellipse: 1 inside, 0 outside, with a thin anti-aliased edge.\n    // Edges are only a pixel or two wide: flat colour shapes, as in a 2D illustration.\n    float blob(vec2 p, vec2 c, vec2 r) { return 1.0 - smoothstep(0.96, 1.0, length((p - c) / r)); }\n    float blob3(vec3 p, vec3 c, float r) { return 1.0 - smoothstep(r * 0.97, r, length(p - c)); }\n    // A tapering line from a to b, half-width w at a, w * taper at b.\n    float stroke(vec2 p, vec2 a, vec2 b, float w, float taper) {\n      vec2 ab = b - a;\n      float h = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);\n      float r = w * mix(1.0, taper, h);\n      return 1.0 - smoothstep(r * 0.88, r, length(p - a - ab * h));\n    }\n    // Rings across a 0..1 coordinate: n bands, each `fill` of a period wide.\n    float rings(float x, float n, float fill) {\n      float f = fract(x * n);\n      float d = abs(f - 0.5);\n      return 1.0 - smoothstep(fill * 0.5 - 0.025, fill * 0.5, d);\n    }\n    void main() {\n      vec3 col = uFur;\n      vec3 p = vRest;\n      // `point`: how far into the colourpoint this spot is.\n      float light = 0.0, dark = 0.0, inner = 0.0, point = 0.0;\n      #ifdef HEAD\n        // Head geometry is a unit sphere scaled (0.56, 0.47, 0.47) by the mesh.\n        if (p.z > 0.0) {\n          vec2 q = p.xy;\n          // Colourpoint mask: a crisp-edged oval over the nose and muzzle that reaches up under the eyes, like a cut-paper shape.\n          // Soft points: a wider oval over eyes, nose and muzzle that fades out towards the brow.\n          point = mix(blob(q, vec2(0.0, -0.3), vec2(0.64, 0.54)),\n                      1.0 - smoothstep(0.62, 1.0, length((q - vec2(0.0, -0.2)) / vec2(0.74, 0.74))), uSoftPoints);\n          // Two lobes under the nose and a little chin: the classic pale cat muzzle.\n          float m = max(max(blob(q, vec2(-0.2, -0.47), vec2(0.27, 0.22)), blob(q, vec2(0.2, -0.47), vec2(0.27, 0.22))),\n                        blob(q, vec2(0.0, -0.66), vec2(0.26, 0.18)));\n          light = max(light, m * uMuzzle);\n          // Tuxedo blaze: the muzzle widens and runs up between the eyes.\n          float blaze = max(m, blob(q, vec2(0.0, -0.1), vec2(0.12, 0.42)) * step(q.y, 0.35));\n          light = max(light, blaze * uTuxedo);\n          // Tabby: three short strokes on the forehead and two on each cheek, like brush marks.\n          float mk = stroke(q, vec2(0.0, 0.48), vec2(0.0, 0.82), 0.055, 0.5);\n          mk = max(mk, stroke(vec2(abs(q.x), q.y), vec2(0.17, 0.46), vec2(0.25, 0.78), 0.045, 0.45));\n          mk = max(mk, stroke(vec2(abs(q.x), q.y), vec2(0.74, 0.02), vec2(0.98, 0.1), 0.045, 0.35));\n          mk = max(mk, stroke(vec2(abs(q.x), q.y), vec2(0.76, -0.17), vec2(0.99, -0.15), 0.04, 0.35));\n          dark = max(dark, mk * uStripes);\n        }\n        // Calico: an orange patch over the left brow and ear, a black one over the right.\n        float pa = blob3(p, vec3(-0.6, 0.7, 0.35), 0.62);\n        float pb = blob3(p, vec3(0.72, 0.55, 0.1), 0.55);\n        // Van: a cap over the crown, parted by a pale blaze down the middle of the brow.\n        float cap = smoothstep(0.0, 0.02, p.y - (p.z > 0.0 ? 0.3 + 0.15 * abs(p.x) : 0.0));\n        cap *= 1.0 - blob(p.xy, vec2(0.0, 0.25), vec2(0.11, 0.42)) * step(0.0, p.z);\n        dark = max(dark, cap * uVan);\n      #endif\n      #ifdef BODY\n        // Lathe body: y is height, angle from the front is atan(x, z).\n        float a = abs(atan(p.x, p.z));\n        float bibW = mix(0.55, 0.85, smoothstep(0.75, 1.2, p.y));\n        float bib = 1.0 - smoothstep(bibW * 0.96, bibW, a);\n        light = max(light, bib * max(uBib, uTuxedo));\n        // Tabby: four bold strokes on each flank that come in from the back and taper to a point\n        // before the chest, as a brush would lay them, rather than rings round the body.\n        float wave = p.y + 0.04 * sin(a * 3.0);\n        float reach = smoothstep(0.95, 1.6, a);\n        float band = 0.0;\n        for (int i = 0; i < 4; i++) {\n          float d = abs(wave - (0.4 + 0.21 * float(i)) + 0.05 * (a - 1.6));\n          float w = 0.055 * reach;\n          band = max(band, 1.0 - smoothstep(w * 0.85, w, d));\n        }\n        dark = max(dark, band * uStripes);\n        float pa = blob3(p, vec3(-0.5, 0.95, -0.3), 0.55);\n        float pb = blob3(p, vec3(0.55, 0.55, -0.15), 0.5) * (1.0 - bib);\n        // Spots: a scatter of round dots over the flanks, where they show from the front, laid\n        // out by angle round the body and height, clear of the bib.\n        float sa = atan(p.x, p.z), spots = 0.0;\n        for (int i = 0; i < 26; i++) {\n          float fi = float(i);\n          float ca = (0.12 + fract(fi * 0.618) * 1.8) * (mod(fi, 2.0) * 2.0 - 1.0);\n          float cy = 0.18 + fract(fi * 0.382 + 0.17) * 0.9;\n          vec2 d = vec2((sa - ca) * 0.55, p.y - cy);\n          float r = 0.055 + 0.02 * fract(fi * 0.7);\n          spots = max(spots, 1.0 - smoothstep(r * 0.88, r, length(d)));\n        }\n        dark = max(dark, spots * (1.0 - bib * max(uBib, uTuxedo)) * uSpots);\n      #endif\n      #ifdef EAR\n        // Ear lathe: radius shrinks from 0.28 at the base to 0 at the tip (y 0.37).\n        // Every point lies on the lathe radius, so the inner ear is a band across the front face.\n        // The point colour starts a little above the base with a crisp edge, like the mask; soft\n        // points come in gradually, so the ear grows out of the head's colour.\n        point = mix(smoothstep(0.09, 0.1, p.y), smoothstep(0.06, 0.2, p.y), uSoftPoints);\n        float rMax = mix(0.28, 0.0, clamp((p.y + 0.06) / 0.43, 0.0, 1.0));\n        inner = (1.0 - smoothstep(0.52, 0.58, abs(p.x) / max(rMax, 0.001))) * smoothstep(0.13, 0.14, p.y) * (1.0 - smoothstep(0.3, 0.31, p.y)) * step(0.0, p.z);\n        dark = max(dark, uVan);\n        #ifdef LEFT\n          float pa = 1.0, pb = 0.0;\n        #else\n          float pa = 0.0, pb = 1.0;\n        #endif\n      #endif\n      #ifdef TAIL\n        // Three wide bands down the tail and a dark tip. Calico tails: white, a black band, an\n        // orange end. Points: dark from a third of the way along.\n        dark = max(dark, rings(vAlong + 0.08, 3.5, 0.42) * step(0.3, vAlong) * uStripes);\n        dark = max(dark, smoothstep(0.88, 0.89, vAlong) * uStripes);\n        float pa = smoothstep(0.62, 0.63, vAlong), pb = smoothstep(0.32, 0.33, vAlong) * (1.0 - pa);\n        point = mix(smoothstep(0.3, 0.31, vAlong), smoothstep(0.0, 0.3, vAlong), uSoftPoints);\n        // Spots run down the tail as short broken bands; a Van's tail is coloured from the root.\n        dark = max(dark, rings(vAlong, 6.0, 0.3) * step(0.15, vAlong) * uSpots);\n        dark = max(dark, smoothstep(0.08, 0.09, vAlong) * uVan);\n      #endif\n      #ifdef ARM\n        // No stripes on the legs: at this size they read as rings round a tube.\n        // Calico forelegs are white, as on most real calicos.\n        float pa = 0.0, pb = 0.0;\n        // Points: dark boots from halfway down the leg, crisp at the top; soft points darken the\n        // leg gradually from the elbow down.\n        point = mix(smoothstep(0.55, 0.56, vAlong), smoothstep(0.3, 0.8, vAlong), uSoftPoints);\n        light = max(light, smoothstep(0.6, 0.61, vAlong) * uSocks);\n      #endif\n      col = mix(col, uPatchA, pa * uCalico);\n      col = mix(col, uPatchB, pb * uCalico);\n      col = mix(col, uPoint, point * uPoints);\n      col = mix(col, uDark, dark);\n      col = mix(col, uLight, light);\n      col = mix(col, uInner, inner * uInnerAmt);\n      // Soft volume: lit from the top left, a touch darker towards the silhouette and underneath.\n      vec3 n = normalize(vNormal);\n      // Only the sides darken: a dark top edge would draw a seam where the ears meet the head.\n      float lit = dot(n, normalize(vec3(-0.35, 0.75, 0.55)));\n      float edge = (1.0 - clamp(n.z, 0.0, 1.0)) * abs(n.x);\n      // Where the ears grow out of the head, the ear's front face sits over the head's turning\n      // edge; shading them differently outlines the skull through the ear. So the top of the head\n      // and the ears share one even shade, matching the light the brow already gets.\n      #ifdef HEAD\n        float calm = smoothstep(0.05, 0.45, p.y);\n        lit = mix(lit, 0.8, calm);\n        edge *= 1.0 - calm;\n      #endif\n      #ifdef EAR\n        lit = 0.8;\n        edge = 0.0;\n      #endif\n      col *= 1.0 + uShade * (0.18 * lit - 0.4 * edge * edge - 0.05);\n      gl_FragColor = vec4(col, 1.0);\n    }";
-  K.furMaterial = (_0x7b35fc, _0x2e9f3a = 0) => {
-    const _0x9da218 = {
-      [_0x7b35fc]: 1
+
+  // ---------------------------------------------------------------------------
+  // 片元着色器
+  // ---------------------------------------------------------------------------
+  // GLSL 源码内部保留原作者英文注释（逐行说明每个形状的来意）；此处按执行顺序
+  // 给出中文对照，便于不熟悉 GLSL 的读者快速定位：
+  //
+  // ① 顶部工具函数
+  //      blob (p,c,r)   —— 二维软边椭圆：中心 c、半径 r，内部 1、外部 0，边缘只有
+  //                        一两个像素的抗锯齿过渡，所以整体呈「剪纸平涂」观感。
+  //      blob3(p,c,r)   —— 三维球体版本的软边判定，用于三花补丁这种立体分布。
+  //      stroke(p,a,b,w,taper) —— 从 a 到 b 的锥形线段，a 端半宽 w，b 端收窄到
+  //                        w*taper；虎斑的「笔触」就是它画出来的。
+  //      rings(x,n,fill) —— 把 0..1 的坐标切成 n 段，每段 fill 比例宽的环带，
+  //                        用于尾巴环纹。
+  //
+  // ② main 里先准备好五个累加量
+  //      light / dark / inner / point 分别是「浅色区 / 深色区 / 耳内 / 重点色」的
+  //      遮盖强度，各部位分支只做 max 累加，互不覆盖。
+  //
+  // ③ 按 #ifdef 部位分支（每个材质只编译其中一支，defines 由 furMaterial 传入）
+  //      HEAD：口鼻两瓣 + 下巴 → 燕尾服鼻梁 → 额头三短划 + 两颊两道斜划（虎斑）
+  //            → 三花左右补丁 → 梵色头顶帽子（中间被浅色鼻梁劈开）。
+  //            注意只在 p.z > 0（脸的正面）画口鼻与虎斑，后脑勺不画。
+  //      BODY：车削体的 y 是高度，atan(x,z) 是「离正面的角度」。
+  //            围兜宽度随高度从 0.55 张到 0.85；虎斑是四道从背后绕到胸前的
+  //            渐细笔触（不是整圈环纹）；三花两块补丁，靠前的会被围兜挖掉；
+  //            豹点用 26 个按角度/高度伪随机撒开的圆点，围兜区域同样挖空。
+  //      EAR：耳是车削体，半径从底部 0.28 收到耳尖 0；耳内粉色是正面的一条带。
+  //            重点色在耳朵上是整片深色（含梵色）。
+  //      TAIL：vAlong 沿尾巴 0..1。三道宽环 + 深色尾尖；三花尾巴是白→黑→橘；
+  //            重点色从三分之一处开始变深；豹点是六段断续环；梵色从尾根就深。
+  //      ARM：腿上一律不画条纹（这个尺寸下环纹会像套了根管子）；三花前腿纯白；
+  //            重点色从腿中部往下变深；白袜子从 0.6 处开始变白。
+  //
+  // ④ 六次 mix 的叠加顺序（顺序不可换，后面的覆盖前面的）
+  //      补丁 A → 补丁 B → 重点色 → 深色区 → 浅色区 → 耳内粉
+  //      即：浅色（口鼻/围兜/白袜）盖过深色，耳内粉最后盖过一切。
+  //
+  // ⑤ 体积明暗
+  //      只让侧缘和下方变暗，顶部不变暗 —— 否则耳朵与头的接缝处会出现一道
+  //      明显的暗线。头顶与耳朵被强制统一成 0.8 亮度（calm 过渡），让耳朵像
+  //      从头上长出来的，而不是贴上去的另一块。最终
+  //      col *= 1 + uShade * (0.18*lit - 0.4*edge^2 - 0.05)。
+  // ---------------------------------------------------------------------------
+  const fragment = `
+    uniform vec3 uFur, uLight, uDark, uPatchA, uPatchB, uPoint, uInner;
+    uniform float uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uSoftPoints, uInnerAmt, uShade, uSpots, uVan, uSocks;
+    varying vec3 vRest;
+    varying vec3 vNormal;
+    varying float vAlong;
+    // Soft-edged ellipse: 1 inside, 0 outside, with a thin anti-aliased edge.
+    // Edges are only a pixel or two wide: flat colour shapes, as in a 2D illustration.
+    float blob(vec2 p, vec2 c, vec2 r) { return 1.0 - smoothstep(0.96, 1.0, length((p - c) / r)); }
+    float blob3(vec3 p, vec3 c, float r) { return 1.0 - smoothstep(r * 0.97, r, length(p - c)); }
+    // A tapering line from a to b, half-width w at a, w * taper at b.
+    float stroke(vec2 p, vec2 a, vec2 b, float w, float taper) {
+      vec2 ab = b - a;
+      float h = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+      float r = w * mix(1.0, taper, h);
+      return 1.0 - smoothstep(r * 0.88, r, length(p - a - ab * h));
+    }
+    // Rings across a 0..1 coordinate: n bands, each \`fill\` of a period wide.
+    float rings(float x, float n, float fill) {
+      float f = fract(x * n);
+      float d = abs(f - 0.5);
+      return 1.0 - smoothstep(fill * 0.5 - 0.025, fill * 0.5, d);
+    }
+    void main() {
+      vec3 col = uFur;
+      vec3 p = vRest;
+      // \`point\`: how far into the colourpoint this spot is.
+      float light = 0.0, dark = 0.0, inner = 0.0, point = 0.0;
+      #ifdef HEAD
+        // Head geometry is a unit sphere scaled (0.56, 0.47, 0.47) by the mesh.
+        if (p.z > 0.0) {
+          vec2 q = p.xy;
+          // Colourpoint mask: a crisp-edged oval over the nose and muzzle that reaches up under the eyes, like a cut-paper shape.
+          // Soft points: a wider oval over eyes, nose and muzzle that fades out towards the brow.
+          point = mix(blob(q, vec2(0.0, -0.3), vec2(0.64, 0.54)),
+                      1.0 - smoothstep(0.62, 1.0, length((q - vec2(0.0, -0.2)) / vec2(0.74, 0.74))), uSoftPoints);
+          // Two lobes under the nose and a little chin: the classic pale cat muzzle.
+          float m = max(max(blob(q, vec2(-0.2, -0.47), vec2(0.27, 0.22)), blob(q, vec2(0.2, -0.47), vec2(0.27, 0.22))),
+                        blob(q, vec2(0.0, -0.66), vec2(0.26, 0.18)));
+          light = max(light, m * uMuzzle);
+          // Tuxedo blaze: the muzzle widens and runs up between the eyes.
+          float blaze = max(m, blob(q, vec2(0.0, -0.1), vec2(0.12, 0.42)) * step(q.y, 0.35));
+          light = max(light, blaze * uTuxedo);
+          // Tabby: three short strokes on the forehead and two on each cheek, like brush marks.
+          float mk = stroke(q, vec2(0.0, 0.48), vec2(0.0, 0.82), 0.055, 0.5);
+          mk = max(mk, stroke(vec2(abs(q.x), q.y), vec2(0.17, 0.46), vec2(0.25, 0.78), 0.045, 0.45));
+          mk = max(mk, stroke(vec2(abs(q.x), q.y), vec2(0.74, 0.02), vec2(0.98, 0.1), 0.045, 0.35));
+          mk = max(mk, stroke(vec2(abs(q.x), q.y), vec2(0.76, -0.17), vec2(0.99, -0.15), 0.04, 0.35));
+          dark = max(dark, mk * uStripes);
+        }
+        // Calico: an orange patch over the left brow and ear, a black one over the right.
+        float pa = blob3(p, vec3(-0.6, 0.7, 0.35), 0.62);
+        float pb = blob3(p, vec3(0.72, 0.55, 0.1), 0.55);
+        // Van: a cap over the crown, parted by a pale blaze down the middle of the brow.
+        float cap = smoothstep(0.0, 0.02, p.y - (p.z > 0.0 ? 0.3 + 0.15 * abs(p.x) : 0.0));
+        cap *= 1.0 - blob(p.xy, vec2(0.0, 0.25), vec2(0.11, 0.42)) * step(0.0, p.z);
+        dark = max(dark, cap * uVan);
+      #endif
+      #ifdef BODY
+        // Lathe body: y is height, angle from the front is atan(x, z).
+        float a = abs(atan(p.x, p.z));
+        float bibW = mix(0.55, 0.85, smoothstep(0.75, 1.2, p.y));
+        float bib = 1.0 - smoothstep(bibW * 0.96, bibW, a);
+        light = max(light, bib * max(uBib, uTuxedo));
+        // Tabby: four bold strokes on each flank that come in from the back and taper to a point
+        // before the chest, as a brush would lay them, rather than rings round the body.
+        float wave = p.y + 0.04 * sin(a * 3.0);
+        float reach = smoothstep(0.95, 1.6, a);
+        float band = 0.0;
+        for (int i = 0; i < 4; i++) {
+          float d = abs(wave - (0.4 + 0.21 * float(i)) + 0.05 * (a - 1.6));
+          float w = 0.055 * reach;
+          band = max(band, 1.0 - smoothstep(w * 0.85, w, d));
+        }
+        dark = max(dark, band * uStripes);
+        float pa = blob3(p, vec3(-0.5, 0.95, -0.3), 0.55);
+        float pb = blob3(p, vec3(0.55, 0.55, -0.15), 0.5) * (1.0 - bib);
+        // Spots: a scatter of round dots over the flanks, where they show from the front, laid
+        // out by angle round the body and height, clear of the bib.
+        float sa = atan(p.x, p.z), spots = 0.0;
+        for (int i = 0; i < 26; i++) {
+          float fi = float(i);
+          float ca = (0.12 + fract(fi * 0.618) * 1.8) * (mod(fi, 2.0) * 2.0 - 1.0);
+          float cy = 0.18 + fract(fi * 0.382 + 0.17) * 0.9;
+          vec2 d = vec2((sa - ca) * 0.55, p.y - cy);
+          float r = 0.055 + 0.02 * fract(fi * 0.7);
+          spots = max(spots, 1.0 - smoothstep(r * 0.88, r, length(d)));
+        }
+        dark = max(dark, spots * (1.0 - bib * max(uBib, uTuxedo)) * uSpots);
+      #endif
+      #ifdef EAR
+        // Ear lathe: radius shrinks from 0.28 at the base to 0 at the tip (y 0.37).
+        // Every point lies on the lathe radius, so the inner ear is a band across the front face.
+        // The point colour starts a little above the base with a crisp edge, like the mask; soft
+        // points come in gradually, so the ear grows out of the head's colour.
+        point = mix(smoothstep(0.09, 0.1, p.y), smoothstep(0.06, 0.2, p.y), uSoftPoints);
+        float rMax = mix(0.28, 0.0, clamp((p.y + 0.06) / 0.43, 0.0, 1.0));
+        inner = (1.0 - smoothstep(0.52, 0.58, abs(p.x) / max(rMax, 0.001))) * smoothstep(0.13, 0.14, p.y) * (1.0 - smoothstep(0.3, 0.31, p.y)) * step(0.0, p.z);
+        dark = max(dark, uVan);
+        #ifdef LEFT
+          float pa = 1.0, pb = 0.0;
+        #else
+          float pa = 0.0, pb = 1.0;
+        #endif
+      #endif
+      #ifdef TAIL
+        // Three wide bands down the tail and a dark tip. Calico tails: white, a black band, an
+        // orange end. Points: dark from a third of the way along.
+        dark = max(dark, rings(vAlong + 0.08, 3.5, 0.42) * step(0.3, vAlong) * uStripes);
+        dark = max(dark, smoothstep(0.88, 0.89, vAlong) * uStripes);
+        float pa = smoothstep(0.62, 0.63, vAlong), pb = smoothstep(0.32, 0.33, vAlong) * (1.0 - pa);
+        point = mix(smoothstep(0.3, 0.31, vAlong), smoothstep(0.0, 0.3, vAlong), uSoftPoints);
+        // Spots run down the tail as short broken bands; a Van's tail is coloured from the root.
+        dark = max(dark, rings(vAlong, 6.0, 0.3) * step(0.15, vAlong) * uSpots);
+        dark = max(dark, smoothstep(0.08, 0.09, vAlong) * uVan);
+      #endif
+      #ifdef ARM
+        // No stripes on the legs: at this size they read as rings round a tube.
+        // Calico forelegs are white, as on most real calicos.
+        float pa = 0.0, pb = 0.0;
+        // Points: dark boots from halfway down the leg, crisp at the top; soft points darken the
+        // leg gradually from the elbow down.
+        point = mix(smoothstep(0.55, 0.56, vAlong), smoothstep(0.3, 0.8, vAlong), uSoftPoints);
+        light = max(light, smoothstep(0.6, 0.61, vAlong) * uSocks);
+      #endif
+      col = mix(col, uPatchA, pa * uCalico);
+      col = mix(col, uPatchB, pb * uCalico);
+      col = mix(col, uPoint, point * uPoints);
+      col = mix(col, uDark, dark);
+      col = mix(col, uLight, light);
+      col = mix(col, uInner, inner * uInnerAmt);
+      // Soft volume: lit from the top left, a touch darker towards the silhouette and underneath.
+      vec3 n = normalize(vNormal);
+      // Only the sides darken: a dark top edge would draw a seam where the ears meet the head.
+      float lit = dot(n, normalize(vec3(-0.35, 0.75, 0.55)));
+      float edge = (1.0 - clamp(n.z, 0.0, 1.0)) * abs(n.x);
+      // Where the ears grow out of the head, the ear's front face sits over the head's turning
+      // edge; shading them differently outlines the skull through the ear. So the top of the head
+      // and the ears share one even shade, matching the light the brow already gets.
+      #ifdef HEAD
+        float calm = smoothstep(0.05, 0.45, p.y);
+        lit = mix(lit, 0.8, calm);
+        edge *= 1.0 - calm;
+      #endif
+      #ifdef EAR
+        lit = 0.8;
+        edge = 0.0;
+      #endif
+      col *= 1.0 + uShade * (0.18 * lit - 0.4 * edge * edge - 0.05);
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+
+  // ---------------------------------------------------------------------------
+  // 造材质
+  // ---------------------------------------------------------------------------
+  /**
+   * 按部位生成毛皮材质。
+   *
+   * @param {string} part 部位，决定片元着色器编译哪一支：
+   *                      'HEAD' | 'BODY' | 'EAR' | 'TAIL' | 'ARM'
+   * @param {number} [side=0] 左右侧。小于 0 表示画面左侧（defines.LEFT = 1），
+   *                          只影响耳朵：左耳用补丁 A、右耳用补丁 B。
+   * @returns {THREE.ShaderMaterial} 共享同一份 uniforms 的新材质
+   *
+   * 注意：所有材质共用 U，所以换毛时不必逐个材质更新；但反过来说，任何
+   * 单个网格的「独立调色」都不可能实现——这是有意的设计，保证全身一致。
+   */
+  K.furMaterial = (part, side = 0) => {
+    const defines = {
+      [part]: 1
     };
-    if (_0x2e9f3a < 0) {
-      _0x9da218.LEFT = 1;
+    if (side < 0) {
+      defines.LEFT = 1;
     }
     return new THREE.ShaderMaterial({
-      uniforms: _0x144c40,
-      vertexShader: _0x46e521,
-      fragmentShader: _0x1a42e1,
-      defines: _0x9da218
+      uniforms: U,
+      vertexShader: vertex,
+      fragmentShader: fragment,
+      defines
     });
   };
-  K.setFur = _0x1c8251 => {
-    for (const _0x4a3862 of ["fur", "light", "dark", "patchA", "patchB", "point", "inner"]) {
-      _0x144c40["u" + _0x4a3862[0].toUpperCase() + _0x4a3862.slice(1)].value.set(_0x1c8251[_0x4a3862] || _0x1c8251.fur);
+
+  // ---------------------------------------------------------------------------
+  // 写入毛色
+  // ---------------------------------------------------------------------------
+  /**
+   * 把一套花色写进共享 uniforms，全身立刻生效。
+   *
+   * @param {object} f 花色对象，字段名不带 u 前缀、首字母小写。缺省时的回退规则：
+   *                   - 颜色字段缺失 → 回退到 f.fur（例如只给了主色，其余区域同色）；
+   *                   - 强度字段缺失 → 回退到 0（不显示该斑纹）。
+   *
+   * 两组字段的处理方式不同，所以分成两个循环：
+   *   第一组是 THREE.Color，需要调用 .set()；
+   *   第二组是数字，直接赋值。
+   * uniform 名由字段名首字母大写后加 'u' 前缀拼出，例如 fur → uFur、
+   * softPoints → uSoftPoints。新增花色时两处数组都要同步加名字。
+   */
+  K.setFur = f => {
+    // 颜色类：u + 首字母大写
+    for (const k of ['fur', 'light', 'dark', 'patchA', 'patchB', 'point', 'inner']) {
+      U['u' + k[0].toUpperCase() + k.slice(1)].value.set(f[k] || f.fur);
     }
-    for (const _0x1bcd14 of ["stripes", "muzzle", "bib", "calico", "tuxedo", "points", "softPoints", "innerAmt", "shade", "spots", "van", "socks"]) {
-      _0x144c40["u" + _0x1bcd14[0].toUpperCase() + _0x1bcd14.slice(1)].value = _0x1c8251[_0x1bcd14] || 0;
+    // 强度类：u + 首字母大写；缺省 0 表示不显示
+    for (const k of ['stripes', 'muzzle', 'bib', 'calico', 'tuxedo', 'points', 'softPoints', 'innerAmt', 'shade', 'spots', 'van', 'socks']) {
+      U['u' + k[0].toUpperCase() + k.slice(1)].value = f[k] || 0;
     }
   };
 })();

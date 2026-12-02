@@ -10,6 +10,8 @@ mod elevate;
 mod hook;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod keymap;
+mod logging;
+mod perf;
 mod store;
 
 use std::collections::HashMap;
@@ -35,6 +37,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 use autostart::Mode;
 use hook::{Button, Input};
+use logging::{LogCategory, LogLevel};
 use store::Store;
 
 const DESIGN: (f64, f64) = (360.0, 368.0); // mac/App.swift designSize at scale 1
@@ -44,7 +47,570 @@ const STATS: &str = "stats";
 const CUSTOM: &str = "custom";
 /// Every webview gets the same arguments, since they share one data folder: WebView2's own
 /// defaults, plus letting the purr (Web Audio) start without a click on the page.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+///
+/// PUDDING-BASELINE[PR46-REVERT] Performance tuning is stripped back to the original KeyCat
+/// arguments and frame pacing were removed for a clean baseline while the renderer CPU jump was
+/// F024's background-work trims (`Translate,BackForwardCache,MediaRouter,OptimizationHints`,
+/// `--disable-background-networking`, `--disable-sync`, `--disable-extensions`,
+/// `--disable-gpu-shader-disk-cache`) and its 48 MB V8 heap cap; F037's occlusion/backgrounding
+/// mitigation flags. What stays is the original `--autoplay-policy` (needed for the purr) and
+/// F037's `chrome.log` logging below, which is observation, not tuning.
+/// These must stay identical for every webview in the same WebView2 data folder, or Windows
+/// rejects later windows with 0x8007139F.
+const BROWSER_FEATURE_SWITCHES: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+/// PUDDING-FORK[F024] V8 old-space cap. F024 originally shipped 48 MB, which is below what this
+/// page actually keeps live (~45 MB of `total` heap with ~20 MB used), so V8 ran major GCs back to
+/// back once the cap was reached: renderer CPU jumped from ~30% to 250–390% and stayed there while
+/// frame rate, drawcalls and geometry were unchanged. 128 MB leaves headroom while still being a
+/// quarter of Chromium's default.
+const V8_HEAP_MB: u32 = 128;
+
+/// PUDDING-FORK[F024] Background-work trims, restored after the heap-cap bisect cleared them.
+const BACKGROUND_TRIMS: &str = " --disable-background-networking --disable-sync --disable-extensions --disable-gpu-shader-disk-cache";
+
+/// PUDDING-FORK[F037] Build the per-webview browser arguments. Two things are appended at runtime:
+/// Chromium's own verbose log, so a GPU->software fallback leaves a reason in `chrome.log` next to
+/// `perf.jsonl`; and an optional `PUDDING_BROWSER_EXTRA` escape hatch so a mitigation flag can be
+/// A/B tested without a rebuild. The result must stay identical across every webview of one launch,
+/// or Windows refuses the later windows with 0x8007139F.
+fn browser_args() -> String {
+    let mut args = String::from(BROWSER_FEATURE_SWITCHES);
+    // `--disable-features` may only appear once per launch (Chromium keeps the last occurrence),
+    // so the extra feature names are merged into the existing switch instead of being appended.
+    args = args.replacen(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,BackForwardCache,MediaRouter,OptimizationHints",
+        1,
+    );
+    args.push_str(BACKGROUND_TRIMS);
+    let heap_mb = std::env::var("PUDDING_HEAP_MB")
+        .ok()
+        .and_then(|value| value.trim().parse::<u32>().ok())
+        .filter(|value| *value >= 8)
+        .unwrap_or(V8_HEAP_MB);
+    args.push_str(&format!(" --js-flags=--max-old-space-size={heap_mb}"));
+    // PUDDING-FORK[F037] `chrome.log` is opt-in via `PUDDING_CHROME_LOG=1`.
+    //
+    // `--enable-logging=file` is enough to keep Chrome from allocating a console, but not enough
+    // for WebView2: `msedgewebview2.exe` calls AllocConsole() for its stderr as soon as it sees
+    // `--enable-logging` in any form, so `=file` only adds the file and still leaves a black
+    // console window next to the cat. Since the log is a debugging aid, not something a normal
+    // run needs, it stays off unless asked for.
+    if let Some(dir) = chrome_log_dir() {
+        let log = dir.join("chrome.log");
+        args.push_str(" --enable-logging=file --v=1");
+        args.push_str(&format!(" --log-file={}", log.display()));
+    }
+    if let Ok(extra) = std::env::var("PUDDING_BROWSER_EXTRA") {
+        let extra = extra.trim();
+        if !extra.is_empty() {
+            args.push(' ');
+            args.push_str(extra);
+        }
+    }
+    args
+}
+
+/// PUDDING-FORK[F037] Where `chrome.log` should go, or `None` when Chromium logging is off.
+///
+/// Chromium logging is opt-in: set `PUDDING_CHROME_LOG=1` in the environment before launching.
+/// Anything else (unset, `0`, empty) keeps it off, because a WebView2 browser process always
+/// allocates a console window for its stderr when logging is on, and a desktop pet should not
+/// open a black console next to itself.
+fn chrome_log_dir() -> Option<std::path::PathBuf> {
+    let wanted = std::env::var("PUDDING_CHROME_LOG")
+        .map(|value| {
+            let value = value.trim().to_ascii_lowercase();
+            value == "1" || value == "true" || value == "yes" || value == "on"
+        })
+        .unwrap_or(false);
+    if !wanted {
+        return None;
+    }
+    logging::session_dir()
+}
+
+/// PUDDING-FORK[F025] Ask WebView2 for its official low-memory target level. This tells
+/// Chromium/V8/Blink/Skia to shed idle caches more aggressively; older WebView2 runtimes
+/// simply do not expose ICoreWebView2_19, in which case this is a no-op.
+#[cfg(windows)]
+fn apply_low_memory(window: &WebviewWindow) {
+    let _ = window.with_webview(|webview| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        };
+        use windows_core::Interface;
+        unsafe {
+            if let Ok(core) = webview.controller().CoreWebView2() {
+                if let Ok(wv19) = core.cast::<ICoreWebView2_19>() {
+                    let _ = wv19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn apply_low_memory(_window: &WebviewWindow) {}
+
+/// PUDDING-FORK[F037] Ask WebView2 for the browser process id once the window exists. The perf
+/// sampler uses it to rebuild the helper tree even when Windows reparented it to explorer.exe.
+#[cfg(windows)]
+fn remember_browser_pid(window: &WebviewWindow) {
+    let _ = window.with_webview(|webview| unsafe {
+        if let Ok(core) = webview.controller().CoreWebView2() {
+            let mut pid = 0u32;
+            if core.BrowserProcessId(&mut pid).is_ok() && pid != 0 {
+                BROWSER_PID.store(pid, Ordering::Relaxed);
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn remember_browser_pid(_window: &WebviewWindow) {}
+
+#[cfg(windows)]
+pub(crate) fn browser_pid() -> u32 {
+    BROWSER_PID.load(Ordering::Relaxed)
+}
+
+/// PUDDING-FORK[F036] Generic page-level DevTools call. WebView2 exposes the *page* target only,
+/// so `SystemInfo.getInfo` (the chrome://gpu answer) is refused with "only supported on the
+/// browser target". What the page target does answer is the `Performance` domain, and its
+/// counters separate main-thread script work from compositor/raster work: if `ScriptDuration`
+/// stays flat while process CPU jumps, the time is spent outside JavaScript.
+#[cfg(windows)]
+fn cdp_call(app: &AppHandle, method: &str, parameters: &str) -> Result<Value, String> {
+    let window = app.get_webview_window(PANEL).ok_or("panel missing")?;
+    let (tx, rx) = mpsc::channel::<Result<String, String>>();
+    let method = method.to_string();
+    let parameters = parameters.to_string();
+    window
+        .with_webview(move |webview| {
+            use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+            use windows_core::HSTRING;
+            unsafe {
+                let Ok(core) = webview.controller().CoreWebView2() else {
+                    let _ = tx.send(Err("CoreWebView2 unavailable".to_string()));
+                    return;
+                };
+                let handler_tx = tx.clone();
+                let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                    move |result: windows_core::Result<()>, body: String| {
+                        let _ = handler_tx.send(match result {
+                            Ok(()) => Ok(body),
+                            Err(error) => Err(format!("{error}")),
+                        });
+                        Ok(())
+                    },
+                ));
+                let method = HSTRING::from(method.as_str());
+                let parameters = HSTRING::from(parameters.as_str());
+                if let Err(error) =
+                    core.CallDevToolsProtocolMethod(&method, &parameters, &handler)
+                {
+                    let _ = tx.send(Err(format!("{error}")));
+                }
+            }
+        })
+        .map_err(|error| format!("{error}"))?;
+    let body = rx
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|error| format!("{error}"))??;
+    let reply: Value =
+        serde_json::from_str(&body).map_err(|error| format!("invalid reply: {error}"))?;
+    // PUDDING-FORK[F036] WebView2 hands back the result object itself, not the
+    // `{"id":..,"result":..}` envelope of a raw DevTools socket. Accept both so a future
+    // runtime change cannot silently turn every probe into `null`.
+    if let Some(error) = reply.get("error") {
+        return Err(error["message"]
+            .as_str()
+            .unwrap_or("DevTools error")
+            .to_string());
+    }
+    Ok(match reply.get("result") {
+        Some(inner) => inner.clone(),
+        None => reply,
+    })
+}
+
+#[cfg(not(windows))]
+fn cdp_call(_app: &AppHandle, _method: &str, _parameters: &str) -> Result<Value, String> {
+    Err("unsupported".to_string())
+}
+
+/// PUDDING-FORK[F036] Flatten `Performance.getMetrics` into `{name: value}`. Chromium reports
+/// every metric as `{name, value}` and only after `Performance.enable`; before that the array is
+/// empty, which would look like a healthy idle renderer instead of a broken probe.
+fn metrics_to_map(result: &Value) -> serde_json::Map<String, Value> {
+    let mut metrics = serde_json::Map::new();
+    if let Some(list) = result["metrics"].as_array() {
+        for entry in list {
+            if let (Some(name), Some(value)) = (
+                entry["name"].as_str(),
+                entry["value"].as_f64(),
+            ) {
+                metrics.insert(name.to_string(), json!((value * 1000.0).round() / 1000.0));
+            }
+        }
+    }
+    metrics
+}
+
+/// PUDDING-FORK[F036] One renderer sample per minute: main-thread/script/raster counters plus
+/// heap and DOM size. The deltas between consecutive samples are what the log reader needs, so
+/// the raw cumulative values are kept verbatim and never smoothed here.
+fn renderer_probe(app: &AppHandle, performance_ready: bool) -> Value {
+    let mut data = json!({
+        "performanceReady": performance_ready,
+    });
+    if performance_ready {
+        match cdp_call(app, "Performance.getMetrics", "{}") {
+            Ok(result) => {
+                data["metrics"] = Value::Object(metrics_to_map(&result));
+            }
+            Err(error) => {
+                data["metricsError"] = json!(error);
+            }
+        }
+    }
+    match cdp_call(app, "Runtime.getHeapUsage", "{}") {
+        Ok(result) => data["heap"] = result,
+        Err(error) => data["heapError"] = json!(error),
+    }
+    match cdp_call(app, "Memory.getDOMCounters", "{}") {
+        Ok(result) => data["dom"] = result,
+        Err(error) => data["domError"] = json!(error),
+    }
+    // PUDDING-FORK[F037] Layout/compositor viewport: a sudden change here (or a scroll offset that
+    // keeps moving) means something is re-laying-out or re-rasterising the page every frame.
+    match cdp_call(app, "Page.getLayoutMetrics", "{}") {
+        Ok(result) => data["layout"] = result,
+        Err(error) => data["layoutError"] = json!(error),
+    }
+    data
+}
+
+/// PUDDING-FORK[F036] Enable the Performance domain once, then sample every minute. A failed
+/// enable is logged once so a run cannot silently produce an empty metrics map forever.
+fn start_renderer_probes(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(10));
+        // PUDDING-FORK[F037] The controller is not guaranteed to exist right after build(), so
+        // ask again here where the page has certainly loaded.
+        if let Some(window) = app.get_webview_window(PANEL) {
+            remember_browser_pid(&window);
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Perf,
+                "webview_browser_pid",
+                json!({ "pid": browser_pid() }),
+            );
+        }
+        let mut performance_ready = false;
+        match cdp_call(&app, "Performance.enable", "{}") {
+            Ok(_) => performance_ready = true,
+            Err(error) => logging::log_event(
+                LogLevel::Warn,
+                LogCategory::Perf,
+                "renderer_probe_unavailable",
+                json!({ "error": error }),
+            ),
+        }
+        // `SystemInfo.getInfo` needs the browser target and is expected to fail on WebView2.
+        // Record the refusal once so the log explains why GPU feature status cannot be read.
+        if let Err(error) = cdp_call(&app, "SystemInfo.getInfo", "{}") {
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Perf,
+                "system_info_unavailable",
+                json!({ "error": error }),
+            );
+        }
+        loop {
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Perf,
+                "renderer_probe",
+                renderer_probe(&app, performance_ready),
+            );
+            thread::sleep(Duration::from_secs(60));
+        }
+    });
+}
+
+/// PUDDING-FORK[F037] Window-level state that can make Chromium abandon hardware compositing:
+/// DWM cloak, minimise, focus, native visibility and the on-screen rect. If CPU jumps while
+/// `dwmCloaked` turns 1 (or `minimized` turns true), the overlay was covered and Chromium is
+/// allowed to drop the compositor; if none of that changes, the cause is inside the renderer.
+#[cfg(windows)]
+fn window_probe(app: &AppHandle) -> Value {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic, IsWindowVisible};
+
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmGetWindowAttribute(
+            hwnd: isize,
+            attribute: u32,
+            out: *mut core::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    const DWMWA_CLOAKED: u32 = 14;
+
+    let mut data = json!({});
+    let Some(window) = app.get_webview_window(PANEL) else {
+        data["panelMissing"] = json!(true);
+        return data;
+    };
+    data["visible"] = json!(window.is_visible().unwrap_or(false));
+    data["minimized"] = json!(window.is_minimized().unwrap_or(false));
+    data["focused"] = json!(window.is_focused().unwrap_or(false));
+    if let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) {
+        data["rect"] = json!([position.x, position.y, size.width, size.height]);
+    }
+    if let Ok(hwnd) = window.hwnd() {
+        let handle = HWND(hwnd.0);
+        unsafe {
+            data["winVisible"] = json!(IsWindowVisible(handle).as_bool());
+            data["iconic"] = json!(IsIconic(handle).as_bool());
+            let mut rect: RECT = std::mem::zeroed();
+            if GetWindowRect(handle, &mut rect).is_ok() {
+                data["winRect"] = json!([rect.left, rect.top, rect.right, rect.bottom]);
+            }
+            let mut cloaked: u32 = 0;
+            let status = DwmGetWindowAttribute(
+                hwnd.0 as isize,
+                DWMWA_CLOAKED,
+                &mut cloaked as *mut u32 as *mut core::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            data["dwmCloaked"] = json!(if status == 0 { cloaked } else { u32::MAX });
+        }
+    }
+    data
+}
+
+#[cfg(not(windows))]
+fn window_probe(_app: &AppHandle) -> Value {
+    json!({})
+}
+
+/// PUDDING-FORK[F037] Log the window probe every 30 s so the moment the renderer slows down can be
+/// matched against a cloak/minimise/focus change.
+fn start_window_probes(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(5));
+        loop {
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Window,
+                "window_probe",
+                window_probe(&app),
+            );
+            thread::sleep(Duration::from_secs(30));
+        }
+    });
+}
+
+/// PUDDING-FORK[F027] Keep WebView2's browser/GPU/renderer helpers in a Job Object so the
+/// deep-sleep memory trim can find every child process even when Argus only sampled the main
+/// process. KILL_ON_JOB_CLOSE also prevents orphaned msedgewebview2.exe processes.
+#[cfg(windows)]
+static WINDOWS_JOB_HANDLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// PUDDING-FORK[F037] WebView2 can start its browser process through explorer.exe (seen when
+/// Pudding itself runs elevated), so the helper tree is not always inside our Job Object and the
+/// perf sampler would only see the main process. Remember the browser PID that WebView2 reports
+/// and let the sampler walk its children with a Toolhelp snapshot as a fallback.
+#[cfg(windows)]
+static BROWSER_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+#[cfg(not(windows))]
+fn setup_job_object() {}
+
+/// PUDDING-FORK[F029] Shared by the trim path and perf sampler: the Job Object is the only
+/// reliable way to see every WebView2 helper, including ones Argus' 20-process cap misses.
+#[cfg(windows)]
+pub(crate) fn job_process_ids() -> Vec<u32> {
+    use windows_sys::Win32::System::JobObjects::{
+        JobObjectBasicProcessIdList, QueryInformationJobObject, JOBOBJECT_BASIC_PROCESS_ID_LIST,
+    };
+
+    unsafe {
+        let raw_job = WINDOWS_JOB_HANDLE.load(Ordering::Relaxed);
+        if raw_job == 0 {
+            return Vec::new();
+        }
+        let job = raw_job as windows_sys::Win32::Foundation::HANDLE;
+        const MAX_PIDS: usize = 64;
+        let header_size = std::mem::size_of::<JOBOBJECT_BASIC_PROCESS_ID_LIST>();
+        let buf_len = header_size + MAX_PIDS * std::mem::size_of::<usize>();
+        let mut buf = vec![0u8; buf_len];
+        let mut returned = 0u32;
+        let ok = QueryInformationJobObject(
+            job,
+            JobObjectBasicProcessIdList,
+            buf.as_mut_ptr() as *mut std::ffi::c_void,
+            buf_len as u32,
+            &mut returned,
+        );
+        if ok == 0 {
+            return Vec::new();
+        }
+        let list = &*(buf.as_ptr() as *const JOBOBJECT_BASIC_PROCESS_ID_LIST);
+        let count = (list.NumberOfProcessIdsInList as usize).min(MAX_PIDS);
+        let pids_ptr = std::ptr::addr_of!(list.ProcessIdList) as *const usize;
+        let mut pids = Vec::with_capacity(count);
+        for i in 0..count {
+            let pid = *pids_ptr.add(i) as u32;
+            if pid != 0 {
+                pids.push(pid);
+            }
+        }
+        pids
+    }
+}
+
+#[cfg(windows)]
+fn setup_job_object() {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return;
+        }
+        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        limits.BasicLimitInformation.LimitFlags =
+            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
+        let configured = SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &limits as *const _ as *const std::ffi::c_void,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        );
+        if configured == 0 || AssignProcessToJobObject(job, GetCurrentProcess()) == 0 {
+            let _ = CloseHandle(job);
+            return;
+        }
+        WINDOWS_JOB_HANDLE.store(job as usize, Ordering::Relaxed);
+    }
+}
+
+/// PUDDING-FORK[F027] Periodic trim driver. The frontend only calls `trim_idle_memory` when the cat
+/// reaches deep sleep, and with the current frame pacing that path is rare, so the host also trims
+/// on its own every 30 s. The 30 s throttle inside `trim_process_tree_working_set` keeps the two
+/// sources from fighting each other.
+fn start_idle_trim() {
+    std::thread::spawn(move || {
+        // Give the renderer time to finish its first paint before the first trim.
+        std::thread::sleep(std::time::Duration::from_secs(15));
+        loop {
+            let trimmed = trim_process_tree_working_set(false);
+            logging::log_event(
+                LogLevel::Info,
+                LogCategory::Perf,
+                "trim_idle_memory",
+                json!({ "trimmed": trimmed, "source": "host" }),
+            );
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+    });
+}
+
+/// PUDDING-FORK[F027] Ask Windows to return cold WebView2 pages to the OS. This is the same
+/// working-set trim KuroCat performs when its cat enters deep sleep; the 30 s throttle keeps it
+/// from fighting the renderer while the cat is still waking up.
+///
+/// PUDDING-FORK[F027] Reachable from two call sites: the frontend's
+/// deep-sleep hook and the host's own 30 s driver in `start_idle_trim`.
+#[cfg(windows)]
+fn trim_process_tree_working_set(force: bool) -> usize {
+    use std::sync::atomic::AtomicU64;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SET_QUOTA};
+
+    static LAST_TRIM_MS: AtomicU64 = AtomicU64::new(0);
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let prev = LAST_TRIM_MS.load(Ordering::Relaxed);
+    if !force && now_ms.saturating_sub(prev) < 30_000 {
+        return 0;
+    }
+    LAST_TRIM_MS.store(now_ms, Ordering::Relaxed);
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetProcessWorkingSetSize(
+            h_process: isize,
+            dw_minimum_working_set_size: usize,
+            dw_maximum_working_set_size: usize,
+        ) -> i32;
+    }
+
+    let mut trimmed = 0usize;
+    unsafe {
+        let self_pid = std::process::id();
+        for pid in job_process_ids() {
+            if pid == self_pid {
+                continue;
+            }
+            let h = OpenProcess(PROCESS_SET_QUOTA, 0, pid);
+            if !h.is_null() {
+                if SetProcessWorkingSetSize(h as isize, usize::MAX, usize::MAX) != 0 {
+                    trimmed += 1;
+                }
+                let _ = CloseHandle(h);
+            }
+        }
+    }
+    trimmed
+}
+
+#[cfg(not(windows))]
+fn trim_process_tree_working_set(_force: bool) -> usize {
+    0
+}
+
+/// PUDDING-BASELINE[PR46-REVERT] F027's working-set trim is disabled for the baseline build.
+/// The command stays registered (and still logs) so the frontend call cannot break and the log
+/// keeps proving that nothing was trimmed. The Job Object itself is kept: F029's perf sampler
+/// needs it to enumerate the WebView2 helpers, which is observation rather than tuning.
+#[tauri::command]
+async fn trim_idle_memory() {
+    #[cfg(windows)]
+    {
+        let trimmed = trim_process_tree_working_set(true);
+        logging::log_event(
+            LogLevel::Info,
+            LogCategory::Perf,
+            "trim_idle_memory",
+            json!({ "trimmed": trimmed }),
+        );
+    }
+}
+
+/// Frontend batches already-aggregated events here. This is deliberately fire-and-forget:
+/// a logging failure must never make the cat's page fail.
+#[tauri::command]
+fn log_frontend(events: Vec<Value>) {
+    logging::log_frontend_batch(events);
+}
+
 const TRAY: &str = "tray";
 const DEV: bool = cfg!(debug_assertions);
 /// tauri.conf.json `identifier`, which names the app data folder in %APPDATA%.
@@ -62,6 +628,19 @@ const BRIDGE: &str = r#"(() => {
   window.webkit = { messageHandlers: { cat: handler('cat'), settings: handler('settings'), stats: handler('stats'), custom: handler('custom') } };
   window.addEventListener('contextmenu', event => event.preventDefault());
 })();"#;
+
+/// PUDDING-FORK[F026] The page cannot read environment variables, so the renderer switches are
+/// handed over through the initialisation script as `window.__PUDDING_RENDERER`. `web/core.js`
+/// reads `lowPower` (F026's `stencil:false` + `powerPreference:'low-power'`) and `dprCap` (the
+/// pixel-ratio ceiling). Both are on by default now that the bisect cleared them; setting
+/// `PUDDING_RENDERER=plain` restores the upstream renderer for an A/B run without a rebuild.
+fn bridge_script() -> String {
+    let plain = std::env::var("PUDDING_RENDERER")
+        .map(|value| value.trim().eq_ignore_ascii_case("plain"))
+        .unwrap_or(false);
+    let renderer = json!({ "lowPower": !plain, "dprCap": if plain { 0.0 } else { 1.5 } });
+    format!("window.__PUDDING_RENDERER = {};\n{}", renderer, BRIDGE)
+}
 
 // MARK: State
 
@@ -113,6 +692,12 @@ struct Host {
     /// Keys the page thinks are down, by hook `id` (see release_lost_keys).
     held: HashMap<u32, Held>,
     last_held_check: Instant,
+    /// When Alt went down; the long-press bypass starts its countdown here.
+    alt_since: Option<Instant>,
+    /// Alt was held long enough while click-through was active.
+    alt_taken_over: bool,
+    /// Another key was pressed during this Alt hold (Alt+Tab, Alt+F4, AltGr, ...).
+    alt_combo: bool,
     autostart: Mode,
     update: UpdateState,
     downloaded: Option<(Update, Vec<u8>)>,
@@ -135,10 +720,31 @@ struct Settings {
     soft_points: bool,
     mouse_cable: bool,
     keyboard_color: String,
+    /// Key layout: 64 (current), 87, 96 or 108 keys.
+    keyboard_layout: String,
+    /// Whether the cat reaches for and reacts to the mouse.
+    mouse_cat: bool,
+    /// Keyboard offset from the centre of the front paws: "auto" or a number in world units.
+    board_shift: Value,
+    /// White outline width of the cat, 0 = off, 1 = original, 2 = 200%.
+    outline: f64,
+    /// Grey outline width of the front arms, 0 = off, 1 = original, 2 = 200%.
+    arm_outline: f64,
+    /// White outline width of the keyboard, 0 = off, 1 = original, 3 = 300%.
+    board_outline: f64,
     /// How see-through the whole picture is, 1 solid.
     opacity: f64,
+    /// Fade the whole picture to `hover_opacity` while the pointer is over the cat.
+    hover_fade: bool,
+    hover_opacity: f64,
+    /// Fade in/out duration in milliseconds.
+    fade_ms: f64,
     privacy: bool,
     click_through: bool,
+    /// Hold Alt while click-through is on to temporarily take clicks back.
+    alt_bypass: bool,
+    /// How long Alt has to be held before the temporary takeover starts.
+    alt_hold_ms: f64,
     run_as_admin: bool,
     sleep_after: f64,
     tune: Value,
@@ -163,6 +769,7 @@ impl Host {
         };
         let number = |key: &str| self.store.get(key).and_then(Value::as_f64).filter(|v| v.is_finite());
         let coat = text("coat", "black");
+        let keyboard_layout = text("keyboardLayout", "64");
         let pattern = self
             .store
             .get(&format!("pattern.{coat}"))
@@ -182,9 +789,30 @@ impl Host {
             soft_points: self.store.get("softPoints") != Some(&Value::Bool(false)),
             mouse_cable: self.store.get("mouseCable") != Some(&Value::Bool(false)),
             keyboard_color: text("keyboardColor", "cream"),
+            keyboard_layout: match keyboard_layout.as_str() {
+                "87" => "87".to_string(),
+                "96" => "96".to_string(),
+                "108" => "108".to_string(),
+                _ => "64".to_string(),
+            },
+            mouse_cat: self.store.get("mouseCat") != Some(&Value::Bool(false)),
+            board_shift: self
+                .store
+                .get("boardShift")
+                .filter(|v| v.is_number() || v.as_str() == Some("auto"))
+                .cloned()
+                .unwrap_or_else(|| json!("auto")),
+            outline: number("outline").filter(|v| (0.0..=2.0).contains(v)).unwrap_or(1.0),
+            arm_outline: number("armOutline").filter(|v| (0.0..=2.0).contains(v)).unwrap_or(1.0),
+            board_outline: number("boardOutline").filter(|v| (0.0..=3.0).contains(v)).unwrap_or(1.0),
             opacity: number("opacity").filter(|v| (0.3..=1.0).contains(v)).unwrap_or(1.0),
+            hover_fade: self.store.get("hoverFade") == Some(&Value::Bool(true)),
+            hover_opacity: number("hoverOpacity").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.55),
+            fade_ms: number("fadeMs").filter(|v| (100.0..=2000.0).contains(v)).unwrap_or(300.0),
             privacy: self.store.get("privacy") == Some(&Value::Bool(true)),
             click_through: self.store.get("clickThrough") == Some(&Value::Bool(true)),
+            alt_bypass: self.store.get("altBypass") == Some(&Value::Bool(true)),
+            alt_hold_ms: number("altHoldMs").filter(|v| (500.0..=30000.0).contains(v)).unwrap_or(3000.0),
             run_as_admin: self.store.get("runAsAdmin") == Some(&Value::Bool(true)),
             sleep_after: number("sleepAfter").unwrap_or(60.0),
             tune: self.store.get("tune").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({})),
@@ -249,6 +877,8 @@ fn timestamp() -> String {
 }
 
 fn log(text: &str) {
+    // Keep the old log.txt for crash triage and compatibility with existing tooling.
+    logging::log_event(LogLevel::Info, LogCategory::App, "legacy", json!({ "message": text }));
     // Logging must never take the app down.
     let dir = data_dir();
     let _ = fs::create_dir_all(&dir);
@@ -286,7 +916,10 @@ fn custom_item(list: &[Value], value: &str) -> Option<Value> {
 }
 
 fn options(app: &AppHandle, _label: &str) -> Value {
-    let s = host(app).settings();
+    let (s, alt_active) = {
+        let h = host(app);
+        (h.settings(), h.alt_taken_over)
+    };
     let custom_cat = custom_item(&s.custom_cats, &s.coat);
     let custom_board = custom_item(&s.custom_boards, &s.keyboard_color);
     json!({
@@ -304,7 +937,20 @@ fn options(app: &AppHandle, _label: &str) -> Value {
         "cable": s.mouse_cable,
         "board": if custom_board.is_some() { "custom" } else { s.keyboard_color.as_str() },
         "boardCustom": custom_board,
+        "keyboardLayout": s.keyboard_layout,
+        // PUDDING-FORK[F019] 猫抓鼠标开关与键盘相对两脚中点的偏移。
+        "mouseCat": s.mouse_cat,
+        "boardShift": s.board_shift,
+        // PUDDING-FORK[F020] 猫与键盘的白边宽度，0 为完全关闭。
+        "outline": s.outline,
+        "armOutline": s.arm_outline,
+        "boardOutline": s.board_outline,
         "opacity": s.opacity,
+        "hoverFade": s.hover_fade,
+        "hoverOpacity": s.hover_opacity,
+        "fadeMs": s.fade_ms,
+        // PUDDING-FORK[F017] Alt 接管状态随 options 下发，前端据此显示气泡并压制 hover fade。
+        "altActive": alt_active,
         "privacy": s.privacy,
         "sleepAfter": if s.sleep_after > 0.0 { s.sleep_after } else { 1e9 },
         "tune": s.tune,
@@ -342,6 +988,12 @@ fn on_page_ready(app: &AppHandle, label: &'static str) {
         first && label == PANEL
     };
     log(&format!("page loaded for {label}"));
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::Window,
+        "page_ready",
+        json!({ "label": label, "first": first }),
+    );
     // The main cat keeps the memory; hand it over before anything else happens.
     if label == PANEL {
         js_to(app, label, &format!("cat.memory({})", memory(app)));
@@ -434,19 +1086,27 @@ fn create_panel(app: &AppHandle, label: &'static str) -> tauri::Result<()> {
         .focused(false)
         .focusable(false)
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
-        .additional_browser_args(BROWSER_ARGS)
-        .initialization_script(BRIDGE)
+        .additional_browser_args(&browser_args())
+        .initialization_script(bridge_script())
         .on_page_load(move |window, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 on_page_ready(window.app_handle(), label);
             }
         })
         .build()?;
+    apply_low_memory(&panel);
+    remember_browser_pid(&panel);
     let origin = saved_origin(app, label).unwrap_or_else(|| default_origin(app, label, size));
     panel.set_position(origin)?;
     panel.set_ignore_cursor_events(true)?;
     panel.show()?;
     log(&format!("{label} created"));
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::Window,
+        "panel_created",
+        json!({ "label": label, "width": size.width, "height": size.height, "scale": scale }),
+    );
     watch_page(app, label);
     Ok(())
 }
@@ -481,6 +1141,7 @@ fn tick(app: &AppHandle) {
         return;
     }
     release_lost_keys(app);
+    update_alt_bypass(app);
     let Ok(pointer) = app.cursor_position() else { return };
     let windows = panels(app);
     if let Some(drag) = host(app).drag.as_mut() {
@@ -520,6 +1181,7 @@ fn tick(app: &AppHandle) {
         }
         std::mem::replace(&mut h.pending_delta, (0.0, 0.0))
     };
+    let mouse_cat = host(app).settings().mouse_cat;
     let to_page = |frame: &(&str, (i32, i32), f64), x: f64, y: f64| {
         (((x - f64::from(frame.1 .0)) / frame.2).round() as i32, ((y - f64::from(frame.1 .1)) / frame.2).round() as i32)
     };
@@ -535,7 +1197,7 @@ fn tick(app: &AppHandle) {
                 calls.push(format!("cat.cursor({},{})", cursor.0, cursor.1));
             }
         }
-        if delta != (0.0, 0.0) {
+        if mouse_cat && delta != (0.0, 0.0) {
             calls.push(format!("cat.mouseMove({:.1},{:.1})", delta.0, delta.1));
         }
         if !calls.is_empty() {
@@ -631,9 +1293,14 @@ fn panel_under_pointer(app: &AppHandle) -> Option<(&'static str, WebviewWindow, 
     })
 }
 
+fn is_alt(vk: u32) -> bool {
+    matches!(vk, 0x12 | 0xA4 | 0xA5)
+}
+
 fn on_input(app: &AppHandle, input: Input) {
     match input {
         Input::Key { id, vk, code, down } => {
+            let mut alt_released = false;
             {
                 let mut h = host(app);
                 // Autorepeat: one paw press per physical press.
@@ -641,19 +1308,77 @@ fn on_input(app: &AppHandle, input: Input) {
                     if h.held.contains_key(&id) {
                         return;
                     }
+                    if is_alt(vk) {
+                        if h.alt_since.is_none() {
+                            h.alt_since = Some(Instant::now());
+                            h.alt_combo = false;
+                        }
+                    } else if h.alt_since.is_some() {
+                        // Alt+Tab, Alt+F4, AltGr and other chords must not turn into a takeover.
+                        h.alt_combo = true;
+                    }
                     h.held.insert(id, Held { vk, code, since: Instant::now() });
                 } else {
+                    if is_alt(vk) {
+                        h.alt_since = None;
+                        h.alt_combo = false;
+                        if h.alt_taken_over {
+                            h.alt_taken_over = false;
+                            alt_released = true;
+                        }
+                    }
                     h.held.remove(&id);
                 }
                 h.key_events += 1;
+            }
+            if alt_released {
+                update_click_targets(app);
+                push_options(app);
             }
             if let Some(code) = code {
                 js(app, &format!("cat.key('{code}',{down})"));
             }
         }
         Input::Button { button, down } => on_button(app, button, down),
-        // Feed the wheel like a vertical mouse move, as the mac build does.
-        Input::Wheel(notches) => host(app).pending_delta.1 += -notches * 0.4,
+        // Feed the wheel like a vertical mouse move and keep the wheel animation.
+        Input::Wheel(notches) => {
+            let mouse_cat = host(app).settings().mouse_cat;
+            if mouse_cat {
+                host(app).pending_delta.1 += -notches * 0.4;
+                js(app, &format!("cat.mouseWheel({notches})"));
+            }
+        }
+    }
+}
+
+/// Turns a long Alt hold into a temporary click-through pause, and drops it as soon as the
+/// setting or the key goes away. The actual window state is applied in update_click_targets.
+fn update_alt_bypass(app: &AppHandle) {
+    let (enabled, click_through, hold_ms) = {
+        let h = host(app);
+        let s = h.settings();
+        (s.alt_bypass, s.click_through, s.alt_hold_ms)
+    };
+    let mut changed = false;
+    {
+        let mut h = host(app);
+        if !enabled || !click_through {
+            h.alt_since = None;
+            h.alt_combo = false;
+            if h.alt_taken_over {
+                h.alt_taken_over = false;
+                changed = true;
+            }
+        } else if let Some(since) = h.alt_since {
+            if !h.alt_combo && !h.alt_taken_over && since.elapsed() >= Duration::from_millis(hold_ms as u64) {
+                h.alt_taken_over = true;
+                changed = true;
+            }
+        }
+    }
+    if changed {
+        update_click_targets(app);
+        push_options(app);
     }
 }
 
@@ -670,6 +1395,7 @@ struct Held {
 /// the mac build does, a key held for a while is checked against the keyboard itself twice a
 /// second, and let go if it is not actually down.
 fn release_lost_keys(app: &AppHandle) {
+    let mut alt_released = false;
     let lost: Vec<Option<&'static str>> = {
         let mut h = host(app);
         if h.last_held_check.elapsed() < Duration::from_millis(500) {
@@ -682,16 +1408,32 @@ fn release_lost_keys(app: &AppHandle) {
             .filter(|(_, key)| key.since.elapsed() > Duration::from_millis(400) && !hook::is_down(key.vk))
             .map(|(id, _)| *id)
             .collect();
+        // Alt may be consumed by a system gesture (Alt+Tab) and never send its key-up.
+        if !hook::is_down(0x12) && !hook::is_down(0xA4) && !hook::is_down(0xA5) {
+            h.alt_since = None;
+            h.alt_combo = false;
+            if h.alt_taken_over {
+                h.alt_taken_over = false;
+                alt_released = true;
+            }
+        }
         ids.iter().filter_map(|id| h.held.remove(id)).map(|key| key.code).collect()
     };
     for code in lost.into_iter().flatten() {
         js(app, &format!("cat.key('{code}',false)"));
     }
+    if alt_released {
+        update_click_targets(app);
+        push_options(app);
+    }
 }
 
 fn on_button(app: &AppHandle, button: Button, down: bool) {
     if down {
-        let click_through = host(app).settings().click_through;
+        let click_through = {
+            let h = host(app);
+            h.settings().click_through && !h.alt_taken_over
+        };
         if !click_through {
             if let Some((label, window, pointer)) = panel_under_pointer(app) {
                 let hit = host(app).cats.get(label).map(|cat| cat.hit.clone()).unwrap_or_default();
@@ -707,7 +1449,14 @@ fn on_button(app: &AppHandle, button: Button, down: bool) {
         stop_pet(app);
         stop_drag(app);
     }
-    js(app, &format!("cat.mouseButton({down})"));
+    if host(app).settings().mouse_cat {
+        let name = match button {
+            Button::Left => "left",
+            Button::Right => "right",
+            Button::Other => "other",
+        };
+        js(app, &format!("cat.mouseButton({down},\"{name}\")"));
+    }
 }
 
 fn start_pet(app: &AppHandle, label: &'static str, window: &WebviewWindow, pointer: (f64, f64)) {
@@ -756,7 +1505,8 @@ fn update_click_targets(app: &AppHandle) {
             if h.drag.as_ref().is_some_and(|drag| drag.label == label) {
                 continue;
             }
-            h.cats.get(label).map_or(true, |cat| cat.hit == "none") || h.settings().click_through
+            h.cats.get(label).map_or(true, |cat| cat.hit == "none")
+                || (h.settings().click_through && !h.alt_taken_over)
         };
         let _ = window.set_ignore_cursor_events(ignore);
     }
@@ -914,13 +1664,23 @@ fn run_settings_action(app: &AppHandle, action: &str) {
         "update" | "update:check" => request_update_check(app),
         "install" | "update:install" => install_update(app),
         "releases" => open_releases(),
+        // PUDDING-FORK[F040] 日志模式随版本自动决定（测试版=诊断，正式版=关闭），
+        // 设置页只显示当前模式，不再接受手动切换。
+        "openLogs" => {
+            logging::open_logs();
+        }
+        "exportLogs" => {
+            let result = logging::export_logs();
+            log(&format!("export logs: {result}"));
+            refresh_settings_window(app);
+        }
         _ => log(&format!("unknown settings action: {action}")),
     }
 }
 
 /// PUDDING-FORK[F012] Beta / Pre-release 版本不使用稳定版 updater；`releases/latest` 指向稳定
 /// 通道，检查 beta 会漏掉测试版，或用稳定版覆盖测试版。测试版只提示手动到 Releases 下载。
-fn is_prerelease(version: &str) -> bool {
+pub(crate) fn is_prerelease(version: &str) -> bool {
     version.split_once('-').is_some()
 }
 
@@ -1066,11 +1826,15 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         action(app, "settings", "养猫设置…")?,
         separator(app)?,
         toggle(app, "隐私模式", "privacy", s.privacy)?,
+        toggle(app, "猫抓鼠标", "mouseCat", s.mouse_cat)?,
         toggle(app, "鼠标穿透", "clickThrough", s.click_through)?,
-        action(app, "visibility", if visible { "隐藏" } else { "显示" })?,
-        action(app, "home", "回到右下角")?,
-        separator(app)?,
     ];
+    if s.click_through {
+        items.push(toggle(app, "Alt 临时接管", "altBypass", s.alt_bypass)?);
+    }
+    items.push(action(app, "visibility", if visible { "隐藏" } else { "显示" })?);
+    items.push(action(app, "home", "回到右下角")?);
+    items.push(separator(app)?);
     match update {
         UpdateState::Ready(version) => items.push(action(app, "update:install", &format!("重启并更新到 v{version}"))?),
         UpdateState::Downloading(version, percent) => items.push(note(app, &format!("正在下载 v{version}… {percent}%"))?),
@@ -1264,9 +2028,21 @@ fn settings_values(app: &AppHandle) -> Value {
         "softPoints": s.soft_points,
         "mouseCable": s.mouse_cable,
         "keyboardColor": s.keyboard_color,
+        "keyboardLayout": s.keyboard_layout,
+        "mouseCat": s.mouse_cat,
+        "boardShift": s.board_shift,
+        // PUDDING-FORK[F020] 猫与键盘的白边宽度，0 为完全关闭。
+        "outline": s.outline,
+        "armOutline": s.arm_outline,
+        "boardOutline": s.board_outline,
         "opacity": s.opacity,
+        "hoverFade": s.hover_fade,
+        "hoverOpacity": s.hover_opacity,
+        "fadeMs": s.fade_ms,
         "privacy": s.privacy,
         "clickThrough": s.click_through,
+        "altBypass": s.alt_bypass,
+        "altHoldMs": s.alt_hold_ms,
         "runAsAdmin": s.run_as_admin,
         "sleepAfter": s.sleep_after,
         "tune": s.tune,
@@ -1296,6 +2072,7 @@ fn host_state(app: &AppHandle) -> Value {
         "platform": "windows",
         "version": app.package_info().version.to_string(),
         "update": update,
+        "logging": logging::status(),
         "notes": if h.page_failed { vec!["猫的页面未加载，详见 log.txt".to_string()] } else { Vec::<String>::new() },
     })
 }
@@ -1342,8 +2119,8 @@ fn open_settings(app: &AppHandle) {
         .maximizable(false)
         .visible(false)
         .center()
-        .additional_browser_args(BROWSER_ARGS)
-        .initialization_script(BRIDGE)
+        .additional_browser_args(&browser_args())
+        .initialization_script(bridge_script())
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 push_settings_state(window.app_handle());
@@ -1352,6 +2129,7 @@ fn open_settings(app: &AppHandle) {
         .build();
     match built {
         Ok(window) => {
+            apply_low_memory(&window);
             // The settings page is a fixed-width, vertically resizable panel. Tauri's
             // `inner_size` above is in logical pixels, which becomes 694 px wide at 125%
             // scaling; use physical pixels here so the client area is 555 px on every DPI.
@@ -1423,8 +2201,8 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
         .maximizable(false)
         .visible(false)
         .center()
-        .additional_browser_args(BROWSER_ARGS)
-        .initialization_script(BRIDGE)
+        .additional_browser_args(&browser_args())
+        .initialization_script(bridge_script())
         .on_page_load(move |window, payload| {
             match payload.event() {
                 PageLoadEvent::Started => log("custom page started"),
@@ -1445,7 +2223,10 @@ fn open_custom(app: &AppHandle, tab: Option<&'static str>) {
         })
         .build();
     match built {
-        Ok(window) => hide_on_close(window),
+        Ok(window) => {
+            apply_low_memory(&window);
+            hide_on_close(window);
+        }
         Err(error) => log(&format!("custom window failed: {error}")),
     }
 }
@@ -1468,8 +2249,8 @@ fn open_stats(app: &AppHandle) {
         .maximizable(false)
         .visible(false)
         .center()
-        .additional_browser_args(BROWSER_ARGS)
-        .initialization_script(BRIDGE)
+        .additional_browser_args(&browser_args())
+        .initialization_script(bridge_script())
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 refresh_stats(window.app_handle());
@@ -1478,6 +2259,7 @@ fn open_stats(app: &AppHandle) {
         .build();
     match built {
         Ok(window) => {
+            apply_low_memory(&window);
             let _ = window.show();
             let _ = window.set_focus();
             hide_on_close(window);
@@ -1797,8 +2579,38 @@ fn start_update_checks(app: &AppHandle) {
 // MARK: Lifecycle
 
 fn setup(app: &AppHandle) -> tauri::Result<()> {
+    setup_job_object();
     let dir = app.path().app_data_dir()?;
     let _ = DATA_DIR.set(dir.clone());
+    let version = app.package_info().version.to_string();
+    let logging_ready = logging::init(&dir, &version);
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::App,
+        "setup",
+        json!({
+            "version": version,
+            "pid": std::process::id(),
+            "elevated": elevate::is_elevated(),
+            "loggingMode": logging::mode().as_str(),
+            "loggingReady": logging_ready
+        }),
+    );
+    // PUDDING-FORK[F037] Record the exact browser switches this run used. Without it a later reader
+    // cannot tell whether a run that stopped falling back had the mitigation flag or not.
+    logging::log_event(
+        LogLevel::Info,
+        LogCategory::App,
+        "browser_args",
+        json!({
+            "args": browser_args(),
+            "heapMb": std::env::var("PUDDING_HEAP_MB").unwrap_or_else(|_| V8_HEAP_MB.to_string()),
+            "rendererPlain": std::env::var("PUDDING_RENDERER")
+                .map(|value| value.trim().eq_ignore_ascii_case("plain"))
+                .unwrap_or(false),
+        }),
+    );
+    perf::start(app.clone());
     app.manage(Mutex::new(Host {
         store: Store::open(dir.join("settings.json")),
         hook_ready: false,
@@ -1811,6 +2623,9 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         key_events: 0,
         held: HashMap::new(),
         last_held_check: Instant::now(),
+        alt_since: None,
+        alt_taken_over: false,
+        alt_combo: false,
         autostart: if DEV { Mode::Off } else { autostart::current() },
         update: if is_prerelease(&app.package_info().version.to_string()) {
             UpdateState::Manual
@@ -1825,6 +2640,9 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         log(&format!("{PANEL} failed: {error}"));
         host(app).page_failed = true;
     }
+    start_renderer_probes(app);
+    start_window_probes(app);
+    start_idle_trim();
     TrayIconBuilder::with_id(TRAY)
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("Pudding")
@@ -1852,7 +2670,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![host_message])
+        .invoke_handler(tauri::generate_handler![host_message, trim_idle_memory, log_frontend])
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .setup(|app| Ok(setup(app.handle())?))
         .build(tauri::generate_context!())

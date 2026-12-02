@@ -26,10 +26,11 @@
   .row.last { border-bottom: 0; }
   [hidden] { display: none !important; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; flex-wrap: wrap; }
   .head label { font-weight: 500; }
-  .value { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; text-align: right; }
-  .hint { color: var(--muted); font-size: 12px; margin-top: 5px; line-height: 1.45; }
+  .value { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+  /* 会话目录这类没有空格的长串必须能在任意位置折行，否则会把整张卡片撑出横向滚动条。 */
+  .hint { color: var(--muted); font-size: 12px; margin-top: 5px; line-height: 1.45; overflow-wrap: anywhere; }
   .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 2px; padding-top: 10px; }
   .swatches button { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 0;
     border: 0; background: none; color: var(--muted); font-size: 11px; }
@@ -79,6 +80,7 @@
 <body>
 <nav id="tabs"></nav>
 <main id="main"></main>
+<script src="logging.js"></script>
 <script src="tuning.js"></script>
 <script src="coats.js"></script>
 <script>const K = {};</script>
@@ -405,6 +407,10 @@ const flag = key => [() => v()[key], on => set(key, on)];
   c = card(p, '风格');
   // Off is the flat 2D sticker look; on adds soft volume shading.
   toggle(row(c, '立体效果（3D）', { hint: '关掉是平面贴纸的样子。' }), () => v().style === '3d', on => set('style', on ? '3d' : '2d'));
+  slider(row(c, '猫咪白边', { hint: '猫咪外圈的白色描边宽度，拖到 0 完全关闭。' }), { min: 0, max: 200, step: 5, def: 100, reset: () => set('outline', 1) },
+    () => Math.round((v().outline ?? 1) * 100), x => `${x}%`, x => set('outline', x / 100));
+  slider(row(c, '手臂/爪子灰边', { hint: '猫咪两只前臂和爪子的灰色描边宽度，拖到 0 完全关闭。' }), { min: 0, max: 200, step: 5, def: 100, reset: () => set('armOutline', 1) },
+    () => Math.round((v().armOutline ?? 1) * 100), x => `${x}%`, x => set('armOutline', x / 100));
   toggle(row(c, '节日装扮', { hint: '过节戴帽子或围巾，冬天毛更蓬。' }), ...flag('festival'));
 
   c = card(p, '拍照');
@@ -434,6 +440,10 @@ function preview() {
   let c = card(p, '键盘');
   swatches(row(c, '键盘颜色'), boardList, () => v().keyboardColor, board => set('keyboardColor', board),
     { label: '定制', run: () => send({ run: 'customBoard' }) });
+  seg(row(c, '键盘布局', { hint: '切换 64 / 87 / 96 / 108 键配列，键帽和外壳保持现在的样子。' }),
+    [['64', '64'], ['87', '87'], ['96', '96'], ['108', '108']], () => v().keyboardLayout || '64', x => set('keyboardLayout', x), 4);
+  slider(row(c, '键盘白边', { hint: '键盘外圈的白色描边宽度，拖到 0 完全关闭。' }), { min: 0, max: 300, step: 5, def: 100, reset: () => set('boardOutline', 1) },
+    () => Math.round((v().boardOutline ?? 1) * 100), x => `${x}%`, x => set('boardOutline', x / 100));
   toggle(row(c, '隐私模式', { hint: '键盘上不显示键名，录屏或共享屏幕时别人看不出你按了什么。Pudding 本来就不记录你按了哪些键。' }),
     ...flag('privacy'));
 
@@ -449,7 +459,13 @@ function preview() {
 
   c = card(p, '桌上');
   toggle(row(c, '鼠标线'), ...flag('mouseCable'));
+  toggle(row(c, '猫抓鼠标', { hint: '关掉后猫不再伸手抓鼠标，鼠标道具也收起；开启时鼠标在键盘左侧固定区域活动，并与键盘整体居中。' }), ...flag('mouseCat'));
   toggle(row(c, '鼠标按猫的视角移动', { hint: '桌上的鼠标左右、前后都反过来动，和猫看到的一样。' }), ...flag('mouseMirror'));
+  slider(row(c, '键盘位置', { hint: '关掉猫抓鼠标后，键盘自动居中到两只前脚之间，可在这里左右微调。', when: () => v().mouseCat === false }),
+    { min: -30, max: 30, step: 5, def: 0, reset: () => set('boardShift', 'auto') },
+    () => { const x = v().boardShift; return x === 'auto' || typeof x !== 'number' ? 0 : Math.round(x * 100); },
+    x => x === 0 ? '自动' : `${x > 0 ? '+' : ''}${x}%`,
+    x => set('boardShift', x / 100));
 
   c = card(p, '窗口');
   const scale = x => {
@@ -460,9 +476,17 @@ function preview() {
     () => Math.round((v().scale ?? 0.9) * 100), x => `${x}%`, scale);
   slider(row(c, '透明度', { hint: '越低越透，能看到猫后面的东西。' }), { min: 30, max: 100, step: 5, def: 100, reset: () => set('opacity', 1) },
     () => Math.round((v().opacity ?? 1) * 100), x => x === 100 ? '不透明' : `${x}%`, x => set('opacity', x / 100));
+  toggle(row(c, '悬停淡出', { hint: '鼠标移到猫身上时整只猫平滑变淡，移开再淡回来。' }), ...flag('hoverFade'));
+  slider(row(c, '悬停透明度', { hint: '悬停时相对上方透明度的比例。', when: () => v().hoverFade }), { min: 0, max: 100, step: 5, def: 55, reset: () => set('hoverOpacity', 0.55) },
+    () => Math.round((v().hoverOpacity ?? 0.55) * 100), x => `${x}%`, x => set('hoverOpacity', x / 100));
+  slider(row(c, '淡出时长', { hint: '淡入淡出的时间。', when: () => v().hoverFade }), { min: 100, max: 800, step: 50, def: 300, reset: () => set('fadeMs', 300) },
+    () => Math.round(v().fadeMs ?? 300), x => `${x} ms`, x => set('fadeMs', x));
   stateButton(row(c, '位置'), () => ['回到右下角'], () => send({ run: 'home' }));
   // Clicks then never reach the cat, so the hint says how to get back here on this app.
   const through = toggle(row(c, '鼠标穿透', { hint: '点击直接落到下层窗口。' }), ...flag('clickThrough'));
+  toggle(row(c, 'Alt 临时接管', { hint: '穿透时按住 Alt 几秒，暂时把点击和拖动收回来。', when: () => v().clickThrough }), ...flag('altBypass'));
+  slider(row(c, '按住多久', { hint: '要按住 Alt 多久才临时接管。', when: () => v().clickThrough && v().altBypass }), { min: 1, max: 10, step: 0.5, def: 3, reset: () => set('altHoldMs', 3000) },
+    () => Math.round((v().altHoldMs ?? 3000) / 100) / 10, x => `${x.toFixed(1)} 秒`, x => set('altHoldMs', x * 1000));
   updates.push(() => {
     const icon = h().platform === 'mac' ? '点菜单栏里的猫' : '点托盘图标';
     through.hint.textContent = `点击直接落到下层窗口，猫不再接住鼠标。要关掉它，${icon}打开菜单，或者再打开一次 Pudding 回到这个窗口。`;
@@ -633,6 +657,32 @@ function updateLook() {
   updates.push(() => {
     state.textContent = h().keyboardAllowed ? '已授权' : '未授权';
     ask.hidden = !!h().keyboardAllowed;
+  });
+
+  // PUDDING-FORK[F040] 日志模式随版本自动决定（测试版=诊断 / 正式版=精简），这里只读显示，
+  // 不提供手动切换——排查问题时按「换测试版」处理，避免正式版被误开日志。
+  c = card(p, '诊断日志');
+  const logModeRow = row(c, '日志模式', { hint: '随版本自动设置，不可手动修改：测试版记录诊断日志，正式版只记录启动与错误。' });
+  const logModeValue = el('span', 'value');
+  logModeRow.head.append(logModeValue);
+  done(logModeRow);
+  const logInfo = row(c, '当前会话');
+  const logState = el('span', 'value');
+  logInfo.head.append(logState);
+  const logPath = el('div', 'hint');
+  logInfo.append(logPath);
+  const logButtons = actions(c, [['打开日志目录', () => send({ run: 'openLogs' })], ['导出当前会话', () => send({ run: 'exportLogs' })]]);
+  updates.push(() => {
+    const l = h().logging || {};
+    const on = !!l.mode && l.mode !== 'minimal';
+    logModeValue.textContent = !l.mode ? '未知' : (on ? '诊断（测试版）' : '精简（正式版）');
+    logState.textContent = on ? (l.session || '准备中') : '无诊断会话';
+    const dropped = l.dropped ? `；队列已丢弃 ${l.dropped} 条` : '';
+    logPath.textContent = on
+      ? `${l.sessionDir ? '目录：' + l.sessionDir : '日志目录尚未创建'}${dropped}`
+      : '正式版不记录性能与渲染诊断，只在 log.txt 里保留启动、错误等关键事件。需要完整日志请使用测试版。';
+    logButtons.children[0].disabled = !on;
+    logButtons.children[1].disabled = !on;
   });
 
   c = card(p, '关于');
