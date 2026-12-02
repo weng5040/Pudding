@@ -6,7 +6,7 @@
 ## 1. 原则
 
 1. **本地优先**：日志只写 `%APPDATA%\com.weng5040.pudding\`，不联网、不上传、不包含用户输入内容。
-2. **默认关闭**：`logging=off` 时完全不创建 session，也不写 JSONL；旧 `log.txt` / `status.txt` 继续保留。
+2. **正式版精简**：`minimal` 档不创建 session，也不写 JSONL；旧 `log.txt` / `status.txt` 继续保留，启动与错误等关键事件仍在。
 3. **异步有界**：业务线程只做 `try_send`，由单独日志线程批量写盘；队列满时丢 `trace/debug`，不阻塞 UI。
 4. **可关闭**：任何日志异常只退回 `log.txt`，不能影响主程序启动、窗口和输入钩子。
 5. **可验证**：每一档都有 CPU、内存、磁盘和文件轮换预算，PR 必须贴实测数据。
@@ -17,7 +17,6 @@
 %APPDATA%\com.weng5040.pudding\
 ├─ log.txt                 # 旧兼容日志，保留
 ├─ status.txt              # 状态行，保留
-├─ log_config.json         # 可选：{"mode":"off|standard|diagnostic"}
 └─ logs\
    └─ session-YYYYMMDD-HHMMSS-PID\
       ├─ manifest.json     # 会话元信息
@@ -72,19 +71,26 @@
 
 ## 4. 三档模式
 
-| 模式 | 采集 | 默认用途 |
+| 模式 | 采集 | 用途 |
 |---|---|---|
-| `off` | 不创建 JSONL session；Error 仍写 `log.txt` | 普通用户默认 |
-| `standard` | 生命周期、错误、设置、更新；性能每 30 秒一次摘要（M2） | 日常使用/内测 |
-| `diagnostic` | 性能 1–5 秒采样；前端错误、长任务、输入统计、窗口全开；默认 10 分钟自动停止（M4） | 复现问题 |
+| `minimal` | 不创建 JSONL session；启动、错误等关键事件仍写 `log.txt` | **正式版固定** |
+| `standard` | 生命周期、错误、设置、更新；性能每 30 秒一次摘要（M2） | 保留档位，当前策略未使用 |
+| `diagnostic` | 性能 5 秒采样；前端错误、长任务、窗口与可见性全开 | **测试版固定** |
 
-配置优先级：
+`minimal` 原名 `off`，改名是因为「关闭」容易被理解成「一点日志都不写」——实际 `log.txt` 一直在记录。
 
-1. 环境变量 `PUDDING_LOG_MODE`（`off` / `standard` / `diagnostic`）；
-2. `%APPDATA%\com.weng5040.pudding\log_config.json` 的 `mode`；
-3. 缺省 `off`。
+### 模式由版本决定（F040）
 
-后期设置页会提供同样的三档开关和「打开日志目录 / 导出 zip」按钮；M1 不包含 UI。
+不再读取配置文件，也不看环境变量，规则只有一条、与检查更新共用同一个判据：
+
+```text
+version 含 '-'（预发布，如 0.0.7-beta.7 / 0.0.7-rc.1） -> diagnostic
+version 不含 '-'（正式版，如 0.0.7 / 0.0.6+test.1）      -> minimal
+```
+
+- 设置页只**只读显示**当前模式，不提供手动切换，避免正式版被误开日志。
+- `standard` 档位与采集逻辑保留，将来若要启用只需改 `mode_for_version` 的返回值。
+- `log_config.json` 与 `PUDDING_LOG_MODE` 已废弃，旧文件留在磁盘上也不会被读取。
 
 ## 5. 采集内容
 
@@ -111,9 +117,9 @@
 
 ### M4 logging-ui
 
-- 已实现：设置页「系统」页新增「诊断日志」卡，显示当前模式、session、日志目录、队列丢弃数；提供关闭 / 标准 / 诊断三档选择和「打开日志目录」「导出当前会话」按钮。
-- 已实现：模式选择写入 `log_config.json`，下次启动生效；导出通过 PowerShell `Compress-Archive` 生成当前 session 的 `export.zip`，不引入额外 crate。
-- 待实现：诊断模式默认 10 分钟自动停止（当前由用户手动切回关闭或标准）。
+- 已实现：设置页「系统」页新增「诊断日志」卡，显示当前模式、session、日志目录、队列丢弃数；提供「打开日志目录」「导出当前会话」按钮。
+- 已实现：导出通过 PowerShell `Compress-Archive` 生成当前 session 的 `export.zip`，不引入额外 crate。
+- F040 起：日志模式改为随版本自动决定（测试版 `diagnostic` / 正式版 `minimal`），卡片只读显示，手动切换已移除；`minimal` 时两个按钮置灰。
 
 ## 6. 性能预算
 
@@ -134,7 +140,7 @@
 - 队列满：优先丢 `trace`/`debug`，`error` 退回 `log.txt`。
 - 写文件失败：丢弃该条，不 panic；下一轮重新尝试。
 - 日志线程 panic：不影响主线程；`log.txt` 仍可用。
-- 诊断模式超时：M4 由前端/后端定时把模式切回 `standard` 或 `off`。
+- 诊断模式超时：M4 由前端/后端定时把模式切回 `standard` 或 `minimal`。
 
 ## 8. 开发与合并节奏
 
@@ -153,8 +159,9 @@ beta
 
 ## 9. M1 验收标准
 
-- `logging=off` 时不创建 `logs/session-*`，应用启动正常。
-- `PUDDING_LOG_MODE=standard` 时创建 session，`manifest.json` 字段完整。
+- `minimal` 档不创建 `logs/session-*`，应用启动正常，`log.txt` 仍有启动记录。
+- 预发布版本（如 `0.0.7-beta.7`）启动时创建 session，`manifest.json` 的 `mode` 为 `diagnostic`，字段完整。
+- 正式版启动时 `mode` 为 `minimal`，不创建 session。
 - 启动后 `app.jsonl` 至少有 `setup`、`legacy`、`panel_created`、`page_ready` 事件。
 - JSONL 每行可被 `JSON.parse`，字段符合第 3 节。
 - 单文件超过 4 MB 能轮换到 `<name>.old.jsonl`。

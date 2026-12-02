@@ -26,10 +26,11 @@
   .row.last { border-bottom: 0; }
   [hidden] { display: none !important; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; flex-wrap: wrap; }
   .head label { font-weight: 500; }
-  .value { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; text-align: right; }
-  .hint { color: var(--muted); font-size: 12px; margin-top: 5px; line-height: 1.45; }
+  .value { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+  /* 会话目录这类没有空格的长串必须能在任意位置折行，否则会把整张卡片撑出横向滚动条。 */
+  .hint { color: var(--muted); font-size: 12px; margin-top: 5px; line-height: 1.45; overflow-wrap: anywhere; }
   .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 2px; padding-top: 10px; }
   .swatches button { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 0;
     border: 0; background: none; color: var(--muted); font-size: 11px; }
@@ -658,24 +659,31 @@ function updateLook() {
     ask.hidden = !!h().keyboardAllowed;
   });
 
+  // PUDDING-FORK[F040] 日志模式随版本自动决定（测试版=诊断 / 正式版=精简），这里只读显示，
+  // 不提供手动切换——排查问题时按「换测试版」处理，避免正式版被误开日志。
   c = card(p, '诊断日志');
-  seg(row(c, '日志模式', { hint: '标准模式每 30 秒记录一次性能摘要；诊断模式记录更细，适合排查问题。切换后下次启动生效。' }),
-    [['关闭', 'off'], ['标准', 'standard'], ['诊断', 'diagnostic']],
-    () => h().logging?.configured || 'off',
-    value => send({ run: value === 'off' ? 'logOff' : value === 'standard' ? 'logStandard' : 'logDiagnostic' }), 3);
+  const logModeRow = row(c, '日志模式', { hint: '随版本自动设置，不可手动修改：测试版记录诊断日志，正式版只记录启动与错误。' });
+  const logModeValue = el('span', 'value');
+  logModeRow.head.append(logModeValue);
+  done(logModeRow);
   const logInfo = row(c, '当前会话');
   const logState = el('span', 'value');
   logInfo.head.append(logState);
   const logPath = el('div', 'hint');
   logInfo.append(logPath);
+  const logButtons = actions(c, [['打开日志目录', () => send({ run: 'openLogs' })], ['导出当前会话', () => send({ run: 'exportLogs' })]]);
   updates.push(() => {
     const l = h().logging || {};
-    logState.textContent = l.mode === 'off' ? '未启用' : (l.session || '准备中');
-    const pending = l.configured && l.configured !== l.mode ? '；模式切换将在下次启动生效' : '';
+    const on = !!l.mode && l.mode !== 'minimal';
+    logModeValue.textContent = !l.mode ? '未知' : (on ? '诊断（测试版）' : '精简（正式版）');
+    logState.textContent = on ? (l.session || '准备中') : '无诊断会话';
     const dropped = l.dropped ? `；队列已丢弃 ${l.dropped} 条` : '';
-    logPath.textContent = `${l.dir ? '目录：' + l.dir : '日志目录尚未创建'}${dropped}${pending}`;
+    logPath.textContent = on
+      ? `${l.sessionDir ? '目录：' + l.sessionDir : '日志目录尚未创建'}${dropped}`
+      : '正式版不记录性能与渲染诊断，只在 log.txt 里保留启动、错误等关键事件。需要完整日志请使用测试版。';
+    logButtons.children[0].disabled = !on;
+    logButtons.children[1].disabled = !on;
   });
-  actions(c, [['打开日志目录', () => send({ run: 'openLogs' })], ['导出当前会话', () => send({ run: 'exportLogs' })]]);
 
   c = card(p, '关于');
   const about = row(c, 'Pudding');

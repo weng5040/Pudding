@@ -13,7 +13,7 @@ pub fn start(_app: tauri::AppHandle) {
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
 
-    if logging::mode() == LogMode::Off {
+    if logging::mode() == LogMode::Minimal {
         return;
     }
 
@@ -27,7 +27,7 @@ pub fn start(_app: tauri::AppHandle) {
                 let interval = match mode {
                     LogMode::Diagnostic => Duration::from_secs(5),
                     LogMode::Standard => Duration::from_secs(30),
-                    LogMode::Off => return,
+                    LogMode::Minimal => return,
                 };
                 let snapshot = sample(&mut previous_cpu, &mut last_sample);
                 logging::log_event(LogLevel::Info, LogCategory::Perf, "process_tree", snapshot);

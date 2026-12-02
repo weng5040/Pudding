@@ -27,24 +27,20 @@ static DROPPED: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LogMode {
-    Off,
+    /// 正式版档位。名字刻意不叫 `Off`：它并不等于「一点日志都不写」——`log.txt` 照样记录
+    /// 启动、错误等关键事件，只是不创建 JSONL 会话、不做性能与渲染探针采样。
+    Minimal,
+    /// 标准档（每 30 秒采样一次性能摘要）。当前策略只用到 `Minimal` 与 `Diagnostic`，这一档
+    /// 保留给将来「需要轻量日志」的场景：把 `mode_for_version` 改成返回它即可，采集侧无需改动。
+    #[allow(dead_code)]
     Standard,
     Diagnostic,
 }
 
 impl LogMode {
-    fn parse(value: &str) -> Option<Self> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "off" | "none" | "disabled" => Some(Self::Off),
-            "standard" | "normal" | "on" => Some(Self::Standard),
-            "diagnostic" | "debug" | "trace" => Some(Self::Diagnostic),
-            _ => None,
-        }
-    }
-
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Off => "off",
+            Self::Minimal => "minimal",
             Self::Standard => "standard",
             Self::Diagnostic => "diagnostic",
         }
@@ -52,8 +48,8 @@ impl LogMode {
 
     fn max_rank(self) -> u8 {
         match self {
-            // Off still lets Error reach the legacy log, but creates no JSONL session.
-            Self::Off => 0,
+            // Minimal still lets Error reach the legacy log, but creates no JSONL session.
+            Self::Minimal => 0,
             Self::Standard => 2,
             Self::Diagnostic => 4,
         }
@@ -277,16 +273,15 @@ fn stamp_compact() -> String {
     )
 }
 
-fn config_mode(dir: &Path) -> LogMode {
-    let from_file = fs::read_to_string(dir.join("log_config.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .and_then(|value| value.get("mode").and_then(Value::as_str).and_then(LogMode::parse));
-    std::env::var("PUDDING_LOG_MODE")
-        .ok()
-        .and_then(|value| LogMode::parse(&value))
-        .or(from_file)
-        .unwrap_or(LogMode::Off)
+/// PUDDING-FORK[F040] 日志模式由版本自动决定，不提供手动开关：预发布版本（版本号带 `-`，
+/// 例如 `0.0.7-beta.7`）固定记录诊断日志，正式版固定用 `Minimal`。规则与检查更新一致——两者
+/// 都以 `is_prerelease` 为唯一判据，避免「测试版行为」散落在两处各写一遍。
+pub fn mode_for_version(version: &str) -> LogMode {
+    if crate::is_prerelease(version) {
+        LogMode::Diagnostic
+    } else {
+        LogMode::Minimal
+    }
 }
 
 /// Initialise the logger once. Returns true when a JSONL session was created.
@@ -294,9 +289,9 @@ pub fn init(dir: &Path, app_version: &str) -> bool {
     if LOGGER.get().is_some() {
         return true;
     }
-    let config = LogConfig { mode: config_mode(dir), dir: dir.to_path_buf() };
+    let config = LogConfig { mode: mode_for_version(app_version), dir: dir.to_path_buf() };
     let _ = CONFIG.set(config.clone());
-    if config.mode == LogMode::Off {
+    if config.mode == LogMode::Minimal {
         return false;
     }
     let session = format!("{}-{}", stamp_compact(), std::process::id());
@@ -333,7 +328,7 @@ pub fn init(dir: &Path, app_version: &str) -> bool {
 
 /// The active mode; useful for diagnostics and for the future settings UI.
 pub fn mode() -> LogMode {
-    CONFIG.get().map(|c| c.mode).unwrap_or(LogMode::Off)
+    CONFIG.get().map(|c| c.mode).unwrap_or(LogMode::Minimal)
 }
 
 pub fn dropped_events() -> u64 {
@@ -346,35 +341,19 @@ pub fn session_dir() -> Option<PathBuf> {
     SESSION_DIR.get().cloned()
 }
 
-/// Snapshot for the settings page. `mode` is what this process is logging at; `configured`
-/// is what the next launch will use after the user changes it.
+/// Snapshot for the settings page. The mode is derived from the build's version, so it is shown
+/// read-only: `mode` is what this process is logging at, `auto` spells out which rule produced it.
 pub fn status() -> Value {
     let config = CONFIG.get();
     let logs_dir = config.map(|c| c.dir.join("logs"));
     json!({
-        "mode": config.map(|c| c.mode.as_str()).unwrap_or("off"),
-        "configured": config.map(|c| config_mode(&c.dir).as_str()).unwrap_or("off"),
+        "mode": config.map(|c| c.mode.as_str()).unwrap_or("minimal"),
+        "auto": config.map(|c| c.mode != LogMode::Minimal).unwrap_or(false),
         "session": SESSION_NAME.get().cloned().unwrap_or_default(),
         "dir": logs_dir.map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
         "sessionDir": SESSION_DIR.get().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
         "dropped": dropped_events(),
     })
-}
-
-/// Persist a mode for the next launch. The active writer keeps its current mode until then.
-pub fn set_config_mode(mode: &str) -> bool {
-    let Some(config) = CONFIG.get() else {
-        return false;
-    };
-    let Some(mode) = LogMode::parse(mode) else {
-        return false;
-    };
-    let _ = fs::create_dir_all(&config.dir);
-    fs::write(
-        config.dir.join("log_config.json"),
-        serde_json::to_string_pretty(&json!({ "mode": mode.as_str() })).unwrap_or_default(),
-    )
-    .is_ok()
 }
 
 /// Open the logs folder in Explorer/Finder.
@@ -549,11 +528,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_modes() {
-        assert_eq!(LogMode::parse("off"), Some(LogMode::Off));
-        assert_eq!(LogMode::parse("STANDARD"), Some(LogMode::Standard));
-        assert_eq!(LogMode::parse("diagnostic"), Some(LogMode::Diagnostic));
-        assert_eq!(LogMode::parse("quiet"), None);
+    fn mode_follows_the_release_channel() {
+        // 测试版：带 `-` 的预发布版本，固定诊断。
+        assert_eq!(mode_for_version("0.0.7-beta.7"), LogMode::Diagnostic);
+        assert_eq!(mode_for_version("0.0.7-rc.1"), LogMode::Diagnostic);
+        // 正式版：固定关闭，包括用 build metadata 标记的更新测试包。
+        assert_eq!(mode_for_version("0.0.7"), LogMode::Minimal);
+        assert_eq!(mode_for_version("0.0.6+test.1"), LogMode::Minimal);
     }
 
     #[test]
