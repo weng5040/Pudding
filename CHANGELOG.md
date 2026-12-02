@@ -6,6 +6,35 @@
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-02
+
+首个从 `beta` 转正的 v0.0.7 正式版。这一版把上一轮排查出的性能问题收尾，并把日志与文档整理到位。
+
+### Added
+
+- 主循环改为单一帧率档位 + 自动 vsync 对齐（台账 F039）：用原始 rAF 间隔估计刷新率，每秒重算倍数 `stride = max(1, floor(刷新率 / 60))`，按「刷新周期 × stride」节流，保证帧率不低于 60 fps。144 Hz → 72 fps、120 Hz → 60 fps、90 Hz → 90 fps、240 Hz → 60 fps；`frame_summary` 增加 `vsync`（`hz` / `stride` / `targetFps`）
+- `labelCache` 改为有上限的 LRU（64 条，深睡收缩到 32 条），淘汰时 `tex.dispose()` 释放 GPU 纹理（台账 F038）
+- 诊断日志新增渲染探针 `renderer_probe`（DevTools `Performance.getMetrics` 36 项 + `Runtime.getHeapUsage` + `Memory.getDOMCounters`）与 `frame_summary.workMs`（每帧 `update` / `hover` / `render` 三段 p50 / p95）
+- `frame_summary` 补 `gpu`（适配器名、上下文丢失、上下文属性）、`visibility`、`viewport`、`rafLoop`，用于区分「GPU 加速降级」与「窗口不可见」
+- `docs/DEVELOPMENT.md`：本地构建命令、`?dev` 调试接口、代码约束、上游对齐流程、CI 会跑什么
+
+### Changed
+
+- **渲染进程 CPU 阶跃的元凶已定位并修复**：V8 堆上限 `--max-old-space-size=48` 低于页面实际 live set（约 45 MB `total` / 20 MB `used`），V8 反复触发 major GC，渲染进程 CPU 从约 30% 涨到 250–390%，而 fps、drawcall、三角形数、GPU 适配器全程不变。上限提到 128 MB（`V8_HEAP_MB`，可用 `PUDDING_HEAP_MB` 覆盖）。按「堆上限 ≥ 3 × `jsMem.used` 的 p99」这条硬规则，实测 p99 为 38.1 MB；64 MB / 48 MB 两档放弃
+- 重新引入 PR #46 的内存优化（台账 F024 / F025 / F026 / F027）；帧率相关的三档分档仍保持回退，由单一档位 + vsync 整数倍节流取代。F027 新增宿主侧 `start_idle_trim`，每 30 秒主动 trim 一次
+- 日志模式改为随版本自动决定（台账 F040）：测试版固定记录诊断日志，正式版固定用精简档，判据与检查更新共用 `is_prerelease`。设置页「诊断日志」卡改为只读显示当前模式；`log_config.json` 与 `PUDDING_LOG_MODE` 不再被读取
+- 正式版档位从 `off` 改名为 `minimal`（显示为「精简（正式版）」）：原名字容易被理解成「一点日志都不写」，实际 `log.txt` 一直记录启动、错误等关键事件
+- 文档精简：`CONTRIBUTING.md` 76 行 → 9 行、`SECURITY.md` 67 行 → 16 行、`CODE_OF_CONDUCT.md` 31 行 → 9 行，均为中英对照；删除 1.4 MB 的 `assets/pudding.gif` 与两个只用于生成它的脚本
+
+### Fixed
+
+- 固定 60 fps 在 144 / 240 Hz 屏上不是 vsync 整数倍，约三分之一的帧被推到下一格，`frameP95Ms` 从 16.7 ms 恶化到 23.4 ms；改按整数倍节流后实测 144 Hz 屏为 72 fps、p95 14.0 ms（台账 F039）
+- `chrome.log` 改为按需开启（`PUDDING_CHROME_LOG=1`）：WebView2 的浏览器进程只要见到任何形式的 `--enable-logging` 都会分配控制台，`=file` 只决定同时写文件、挡不住黑框
+- 诊断日志的 JSONL 写入存在刷新时机缺陷：`writer_loop` 只在 `recv_timeout` 超时分支检查 `FLUSH_INTERVAL`，事件密集时 `BufWriter` 长时间不落盘，表现为 `perf.jsonl` / `app.jsonl` 为 0 字节或文件消失。改为每轮循环结束都检查一次刷新间隔
+- 设置页「诊断日志」卡的会话目录是长串无空格路径，会把卡片撑出横向滚动条：`.hint` 与 `.value` 加 `overflow-wrap: anywhere`，`.head` 允许换行
+- 主循环局部变量 `busy` 改名为 `deepSleep`：它表示「深睡」，而 `frame_summary.busy` 表示「走 rAF」，两者语义相反
+- 多键按住时松开最新键后爪子先收爪再伸出；多字符键帽提示（`esc`、`space`、`Backspace`）过宽被裁切；键盘居中后鼠标越过画布左边界；右键 / 中键 / 滚轮动画不显示；猫咪未固定在画布水平中轴
+
 ## [0.0.7-beta.8] - 2026-12-02
 
 ### Changed
@@ -237,7 +266,8 @@
 - 许可证：GPL-3.0。
 - 上游 KeyCat 已于 2026-11-26 抹除历史并闭源；如果本地保留 `reference/upstream-1.3.2-decompiled` 参考目录/分支，仅作技术对照，不参与产品构建、不推送。
 
-[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7-beta.8...HEAD
+[Unreleased]: https://github.com/weng5040/Pudding/compare/v0.0.7...HEAD
+[0.0.7]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7
 [0.0.7-beta.8]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.8
 [0.0.7-beta.7]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.7
 [0.0.7-beta.6]: https://github.com/weng5040/Pudding/releases/tag/v0.0.7-beta.6
