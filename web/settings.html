@@ -491,6 +491,47 @@ function preview() {
     const icon = h().platform === 'mac' ? '点菜单栏里的猫' : '点托盘图标';
     through.hint.textContent = `点击直接落到下层窗口，猫不再接住鼠标。要关掉它，${icon}打开菜单，或者再打开一次 Pudding 回到这个窗口。`;
   });
+
+  // PUDDING-FORK[F046] 全局显示/隐藏快捷键：默认关闭，打开后在任何程序里按组合键即可收起或叫回猫。
+  c = card(p, '快捷键');
+  toggle(row(c, '显示/隐藏快捷键', { hint: '在任何程序里按这个组合键，把猫藏起来或叫回来。默认关闭，不占用系统组合键。' }), ...flag('hotkey'));
+  const comboRow = row(c, '组合键', { when: () => v().hotkey, hint: '点一下，然后按下新的组合键。' });
+  const comboBtn = el('button', 'btn');
+  comboBtn.type = 'button';
+  comboRow.head.append(comboBtn);
+  let recording = false;
+  // 只换显示：Control+Alt+KeyK 读起来比原样好认。
+  const comboText = combo => {
+    const names = { Control: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Super: 'Win' };
+    return String(combo || '').split('+').map(part => names[part]
+      || part.replace(/^Key([A-Z])$/, '$1').replace(/^Digit(\d)$/, '$1')).join(' + ');
+  };
+  comboBtn.addEventListener('click', () => { recording = true; update(); });
+  window.addEventListener('keydown', event => {
+    if (!recording) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') { recording = false; update(); return; }
+    const mods = [];
+    if (event.ctrlKey) mods.push('Control');
+    if (event.altKey) mods.push('Alt');
+    if (event.shiftKey) mods.push('Shift');
+    if (event.metaKey) mods.push('Super');
+    // 和 Rust 侧 key_ok 保持一致：KeyA-Z / Digit0-9 / F1-F12，且至少一个非 Shift 修饰键。
+    if (!/^(Key[A-Z]|Digit[0-9]|F([1-9]|1[0-2]))$/.test(event.code)) return;
+    if (!mods.some(m => m !== 'Shift')) return;
+    recording = false;
+    set('hotkeyCombo', [...mods, event.code].join('+'));
+    update();
+  }, true);
+  done(comboRow);
+  updates.push(() => {
+    const failed = h().hotkeyFailed;
+    comboBtn.textContent = recording ? '按下新的组合键…' : comboText(v().hotkeyCombo || 'Control+Alt+KeyK');
+    comboBtn.classList.toggle('primary', recording);
+    comboRow.hint.textContent = recording ? '按 Esc 取消，至少要带 Ctrl 或 Alt。'
+      : failed ? `注册失败：${failed}` : '点一下，然后按下新的组合键。';
+  });
 }
 // MARK: 反应（web/tuning.js）
 
