@@ -8,6 +8,7 @@ mod autostart;
 mod elevate;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod hook;
+mod hotkey;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod keymap;
 mod logging;
@@ -703,6 +704,8 @@ struct Host {
     downloaded: Option<(Update, Vec<u8>)>,
     /// A cat window could not be made, or its page never answered (see watch_page).
     page_failed: bool,
+    /// PUDDING-FORK[F046] Why the global show/hide shortcut could not be registered, if it failed.
+    hotkey_failed: Option<String>,
 }
 
 /// Settings with their defaults applied, the same keys and fallbacks as the mac build.
@@ -754,6 +757,9 @@ struct Settings {
     volume: f64,
     mouse_mirror: bool,
     festival: bool,
+    /// PUDDING-FORK[F046] Global show/hide shortcut; off by default.
+    hotkey: bool,
+    hotkey_combo: String,
     custom_cats: Vec<Value>,
     custom_boards: Vec<Value>,
 }
@@ -822,6 +828,9 @@ impl Host {
             volume: number("volume").filter(|v| (0.0..=1.0).contains(v)).unwrap_or(0.6),
             mouse_mirror: self.store.get("mouseMirror") == Some(&Value::Bool(true)),
             festival: self.store.get("festival") != Some(&Value::Bool(false)),
+            // PUDDING-FORK[F046] 全局显示/隐藏快捷键，默认关闭，避免占用系统组合键。
+            hotkey: self.store.get("hotkey") == Some(&Value::Bool(true)),
+            hotkey_combo: text("hotkeyCombo", hotkey::DEFAULT_COMBO),
             custom_cats: self.store.get("customCats").and_then(Value::as_array).cloned().unwrap_or_default(),
             custom_boards: self.store.get("customBoards").and_then(Value::as_array).cloned().unwrap_or_default(),
             coat,
@@ -840,6 +849,15 @@ fn panel(app: &AppHandle) -> Option<WebviewWindow> {
 /// The cat window that exists.
 fn panels(app: &AppHandle) -> Vec<(&'static str, WebviewWindow)> {
     app.get_webview_window(PANEL).map(|w| (PANEL, w)).into_iter().collect()
+}
+
+/// PUDDING-FORK[F046] 显示/隐藏所有猫窗口。菜单项与全局快捷键都走这里，菜单文字随之刷新。
+fn toggle_visible(app: &AppHandle) {
+    let show = !panel(app).and_then(|panel| panel.is_visible().ok()).unwrap_or(false);
+    for (_, window) in panels(app) {
+        let _ = if show { window.show() } else { window.hide() };
+    }
+    rebuild_menu(app);
 }
 
 fn cat_label(label: &str) -> Option<&'static str> {
@@ -1617,6 +1635,20 @@ fn on_settings_message(app: &AppHandle, body: &Value) {
         if changes.iter().any(|(key, _)| key == "privacy" || key == "clickThrough") {
             update_click_targets(app);
         }
+        // PUDDING-FORK[F046] 快捷键开关或组合键改了，就重新登记一次，把失败原因带回设置页。
+        if changes.iter().any(|(key, _)| key == "hotkey" || key == "hotkeyCombo") {
+            let (enabled, combo) = {
+                let h = host(app);
+                let s = h.settings();
+                (s.hotkey, s.hotkey_combo)
+            };
+            let failed = hotkey::apply(app, enabled, &combo).err();
+            if let Some(error) = &failed {
+                log(&format!("hotkey failed: {error}"));
+                logging::log_event(LogLevel::Warn, LogCategory::App, "hotkey_failed", json!({ "error": error }));
+            }
+            host(app).hotkey_failed = failed;
+        }
         push_options(app);
         refresh_menu(app);
         refresh_settings_window(app);
@@ -1929,12 +1961,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 let scale = host(app).settings().scale;
                 apply_scale(app, scale, false);
             }
-            "visibility" => {
-                let show = !panel(app).and_then(|panel| panel.is_visible().ok()).unwrap_or(false);
-                for (_, window) in panels(app) {
-                    let _ = if show { window.show() } else { window.hide() };
-                }
-            }
+            "visibility" => toggle_visible(app),
             "update:check" => request_update_check(app),
             "update:install" => install_update(app),
             "quit" => app.exit(0),
@@ -2065,6 +2092,9 @@ fn settings_values(app: &AppHandle) -> Value {
         "volume": s.volume,
         "mouseMirror": s.mouse_mirror,
         "festival": s.festival,
+        // PUDDING-FORK[F046] 全局显示/隐藏快捷键。
+        "hotkey": s.hotkey,
+        "hotkeyCombo": s.hotkey_combo,
     })
 }
 
@@ -2086,6 +2116,8 @@ fn host_state(app: &AppHandle) -> Value {
         "version": app.package_info().version.to_string(),
         "update": update,
         "logging": logging::status(),
+        // PUDDING-FORK[F046] 注册失败时把原因带回设置页，而不是只写进 log.txt。
+        "hotkeyFailed": h.hotkey_failed.clone(),
         "notes": if h.page_failed { vec!["猫的页面未加载，详见 log.txt".to_string()] } else { Vec::<String>::new() },
     })
 }
@@ -2647,7 +2679,21 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         },
         downloaded: None,
         page_failed: false,
+        hotkey_failed: None,
     }));
+    // PUDDING-FORK[F046] 开机时按保存的设置登记一次；失败的组合键不影响启动，只在设置页提示。
+    {
+        let (enabled, combo) = {
+            let h = host(app);
+            let s = h.settings();
+            (s.hotkey, s.hotkey_combo)
+        };
+        if let Err(error) = hotkey::apply(app, enabled, &combo) {
+            log(&format!("hotkey failed: {error}"));
+            logging::log_event(LogLevel::Warn, LogCategory::App, "hotkey_failed", json!({ "error": error }));
+            host(app).hotkey_failed = Some(error);
+        }
+    }
     // Without its window Pudding still starts, so the tray menu can say what went wrong.
     if let Err(error) = create_panel(app, PANEL) {
         log(&format!("{PANEL} failed: {error}"));
@@ -2683,6 +2729,8 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // PUDDING-FORK[F046] 全局显示/隐藏快捷键。
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![host_message, trim_idle_memory, log_frontend])
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .setup(|app| Ok(setup(app.handle())?))

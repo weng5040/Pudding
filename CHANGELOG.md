@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 全局显示/隐藏快捷键（台账 F046）：新增 `win/src/hotkey.rs` 与设置页「桌面 → 快捷键」卡。打开后在任何程序里按组合键（默认 `Control+Alt+KeyK`）即可把猫藏起来或叫回来，组合键可在设置页点一下重新录制；默认关闭，注册失败时设置页会显示原因。
+
 ### Fixed
 
 - 清掉第二只猫功能在 Windows 侧留下的死代码：`web/behavior.js` 的 `swatFriend()`、`friendNear` 判定、空闲小动作里的「拍小伙伴 / 冲它眨眼」分支与视线里的 `S.friend` 分支，`startScene` 时长表里的 `swat`；`web/life.js` 里「第二只猫会调用 `setPersist(false)`」的注释；`win/src/main.rs` 的 `default_origin` 里「非 `panel` 就摆到主猫左侧」的分支。这些分支在 `S` 没有 `friend` 字段、`window.cat` 不导出 `friend` 之后永远进不去。`linux/`、`mac/` 的第二只猫源码按 F001 保留为未来适配接口。
